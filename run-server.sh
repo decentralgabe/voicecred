@@ -9,17 +9,24 @@ echo "🚀 Starting VoiceCred Server with SpeechBrain Integration"
 echo ""
 
 # Configure Python environment
-export PATH="$(pyenv root)/shims:$PATH"
-export PYO3_PYTHON="$(pyenv which python3)"
-export RUSTFLAGS="-L /Users/gabe.cohen/.pyenv/versions/3.12.8/lib -l python3.12"
+# 1) Fully initialize pyenv
+export PYENV_ROOT="$HOME/.pyenv"
+export PATH="$PYENV_ROOT/bin:$PATH"
+eval "$(pyenv init --path)"
+eval "$(pyenv init -)"
 
-# Verify Python version
-echo "🐍 Python version: $(python3 --version)"
-echo "📍 Python path: $(which python3)"
+# 2) Pin Pyo3 to the exact binary
+export PYO3_PYTHON="$PYENV_ROOT/versions/3.12.8/bin/python3.12"
+export RUSTFLAGS="-L $PYENV_ROOT/versions/3.12.8/lib -l python3.12"
+
+# 3) Verify
+echo "🐍 python3 -> $(which python3) $(python3 --version)"
+echo "🐍 PYO3_PYTHON -> $PYO3_PYTHON $($PYO3_PYTHON --version)"
 echo ""
 
 # Build and run server
 echo "🔨 Building VoiceCred server..."
+cargo clean
 cargo build --bin voicecred-server
 
 echo ""
