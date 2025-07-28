@@ -107,7 +107,11 @@ impl AntiSpoofingDetector {
         Ok(AntiSpoofingResult {
             is_live,
             confidence: overall_confidence,
-            spoofing_type: if is_live { None } else { detected_spoofing_type },
+            spoofing_type: if is_live {
+                None
+            } else {
+                detected_spoofing_type
+            },
             quality_score,
             processing_time,
         })
@@ -117,13 +121,13 @@ impl AntiSpoofingDetector {
     fn analyze_spectral_features(&self, audio_buffer: &AudioBuffer) -> Result<AntiSpoofingResult> {
         // Simplified spectral analysis - in practice would use more sophisticated methods
         let samples = &audio_buffer.samples;
-        
+
         // Calculate spectral flatness (measure of how tone-like vs noise-like)
         let spectral_flatness = self.calculate_spectral_flatness(samples);
-        
+
         // Calculate zero crossing rate
         let zcr = self.calculate_zero_crossing_rate(samples);
-        
+
         // Simple heuristics for synthetic speech detection
         let mut confidence: f32 = 1.0;
         let mut spoofing_type = None;
@@ -154,10 +158,10 @@ impl AntiSpoofingDetector {
     /// Analyze temporal patterns to detect replay attacks
     fn analyze_temporal_patterns(&self, audio_buffer: &AudioBuffer) -> Result<AntiSpoofingResult> {
         let samples = &audio_buffer.samples;
-        
+
         // Calculate temporal variability
         let temporal_variability = self.calculate_temporal_variability(samples);
-        
+
         // Check for suspicious patterns that might indicate replay
         let mut confidence: f32 = 1.0;
         let mut spoofing_type = None;
@@ -193,10 +197,9 @@ impl AntiSpoofingDetector {
 
         // Simple approximation using sample variance
         let mean = samples.iter().sum::<f32>() / samples.len() as f32;
-        let variance = samples.iter()
-            .map(|x| (x - mean).powi(2))
-            .sum::<f32>() / samples.len() as f32;
-        
+        let variance =
+            samples.iter().map(|x| (x - mean).powi(2)).sum::<f32>() / samples.len() as f32;
+
         // Normalize to 0-1 range
         (variance * 100.0).min(1.0)
     }
@@ -209,7 +212,7 @@ impl AntiSpoofingDetector {
 
         let mut zero_crossings = 0;
         for i in 1..samples.len() {
-            if (samples[i] >= 0.0) != (samples[i-1] >= 0.0) {
+            if (samples[i] >= 0.0) != (samples[i - 1] >= 0.0) {
                 zero_crossings += 1;
             }
         }
@@ -238,9 +241,11 @@ impl AntiSpoofingDetector {
 
         // Calculate variability of energy levels
         let mean_energy = energies.iter().sum::<f32>() / energies.len() as f32;
-        let energy_variance = energies.iter()
+        let energy_variance = energies
+            .iter()
             .map(|e| (e - mean_energy).powi(2))
-            .sum::<f32>() / energies.len() as f32;
+            .sum::<f32>()
+            / energies.len() as f32;
 
         energy_variance.sqrt()
     }
@@ -248,10 +253,9 @@ impl AntiSpoofingDetector {
     /// Detect digital artifacts that might indicate processed audio
     fn detect_digital_artifacts(&self, samples: &[f32]) -> bool {
         // Check for suspicious quantization patterns
-        let unique_values: std::collections::HashSet<_> = samples.iter()
-            .map(|x| (x * 32768.0) as i32)
-            .collect();
-        
+        let unique_values: std::collections::HashSet<_> =
+            samples.iter().map(|x| (x * 32768.0) as i32).collect();
+
         // If too few unique values, might be heavily quantized/processed
         unique_values.len() < samples.len() / 100
     }
@@ -259,7 +263,7 @@ impl AntiSpoofingDetector {
     /// Calculate overall quality score for the audio
     fn calculate_quality_score(&self, audio_buffer: &AudioBuffer) -> f32 {
         let samples = &audio_buffer.samples;
-        
+
         // Simple quality metrics
         let dynamic_range = {
             let max_val = samples.iter().fold(f32::NEG_INFINITY, |a, &b| a.max(b));
@@ -267,10 +271,12 @@ impl AntiSpoofingDetector {
             max_val - min_val
         };
 
-        let noise_floor = samples.iter()
+        let noise_floor = samples
+            .iter()
             .map(|x| x.abs())
             .filter(|&x| x < 0.01)
-            .count() as f32 / samples.len() as f32;
+            .count() as f32
+            / samples.len() as f32;
 
         // Combine metrics into quality score
         let quality = (dynamic_range + (1.0 - noise_floor)) / 2.0;
@@ -303,9 +309,7 @@ mod tests {
     use super::*;
 
     fn create_test_audio() -> AudioBuffer {
-        let samples: Vec<f32> = (0..1600)
-            .map(|i| (i as f32 * 0.001).sin())
-            .collect();
+        let samples: Vec<f32> = (0..1600).map(|i| (i as f32 * 0.001).sin()).collect();
         AudioBuffer::new(samples, 16000, 1)
     }
 
@@ -319,7 +323,7 @@ mod tests {
     async fn test_audio_analysis() {
         let detector = AntiSpoofingDetector::new().await.unwrap();
         let audio_buffer = create_test_audio();
-        
+
         let result = detector.analyze(&audio_buffer).await.unwrap();
         assert!(result.confidence >= 0.0 && result.confidence <= 1.0);
         assert!(result.quality_score >= 0.0 && result.quality_score <= 1.0);
@@ -328,12 +332,12 @@ mod tests {
     #[test]
     fn test_zero_crossing_rate() {
         let detector = AntiSpoofingDetector::default();
-        
+
         // Alternating signal should have high ZCR
         let alternating_samples = vec![1.0, -1.0, 1.0, -1.0, 1.0, -1.0];
         let zcr = detector.calculate_zero_crossing_rate(&alternating_samples);
         assert!(zcr > 0.5);
-        
+
         // Constant signal should have zero ZCR
         let constant_samples = vec![1.0; 10];
         let zcr = detector.calculate_zero_crossing_rate(&constant_samples);
@@ -343,14 +347,14 @@ mod tests {
     #[test]
     fn test_threshold_setting() {
         let mut detector = AntiSpoofingDetector::default();
-        
+
         detector.set_threshold(0.5);
         assert_eq!(detector.threshold(), 0.5);
-        
+
         // Test clamping
         detector.set_threshold(1.5);
         assert_eq!(detector.threshold(), 1.0);
-        
+
         detector.set_threshold(-0.5);
         assert_eq!(detector.threshold(), 0.0);
     }

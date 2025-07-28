@@ -130,7 +130,15 @@ async fn main() -> Result<()> {
             ref credential,
             ref challenge_id,
             ref audio,
-        } => verify_credential(&cli, credential.clone(), challenge_id.clone(), audio.clone()).await,
+        } => {
+            verify_credential(
+                &cli,
+                credential.clone(),
+                challenge_id.clone(),
+                audio.clone(),
+            )
+            .await
+        }
         Commands::Demo => run_demo(&cli).await,
         Commands::Health => check_health(&cli).await,
     }
@@ -140,7 +148,7 @@ async fn generate_challenge(cli: &Cli) -> Result<()> {
     println!("{}", "🎯 Generating Challenge".yellow().bold());
 
     let spinner = create_spinner("Requesting challenge from server...");
-    
+
     let client = reqwest::Client::new();
     let response = client
         .post(&format!("{}/api/v1/challenges/generate", cli.server))
@@ -164,21 +172,30 @@ async fn generate_challenge(cli: &Cli) -> Result<()> {
     println!("{}", "📝 Challenge Details:".green().bold());
     println!("  ID: {}", challenge_response.challenge.id.bright_white());
     println!("  Text: \"{}\"", challenge_response.challenge.text.italic());
-    println!("  Expires: {}", challenge_response.challenge.expires_at.dimmed());
+    println!(
+        "  Expires: {}",
+        challenge_response.challenge.expires_at.dimmed()
+    );
 
     if cli.verbose {
         println!();
         println!("{}", "💡 Next Steps:".cyan().bold());
         println!("  1. Record yourself reading the challenge text");
-        println!("  2. Issue a credential: {} --challenge-id {}", 
-                 "voicecred issue".green(), 
-                 challenge_response.challenge.id.bright_white());
+        println!(
+            "  2. Issue a credential: {} --challenge-id {}",
+            "voicecred issue".green(),
+            challenge_response.challenge.id.bright_white()
+        );
     }
 
     Ok(())
 }
 
-async fn issue_credential(cli: &Cli, challenge_id: Option<String>, audio_path: Option<PathBuf>) -> Result<()> {
+async fn issue_credential(
+    cli: &Cli,
+    challenge_id: Option<String>,
+    audio_path: Option<PathBuf>,
+) -> Result<()> {
     println!("{}", "🎫 Issuing Voice Credential".yellow().bold());
 
     // Get challenge ID
@@ -202,18 +219,23 @@ async fn issue_credential(cli: &Cli, challenge_id: Option<String>, audio_path: O
     };
 
     println!("Using challenge ID: {}", challenge_id.bright_white());
-    println!("Using audio file: {}", audio_file.display().to_string().bright_white());
+    println!(
+        "Using audio file: {}",
+        audio_file.display().to_string().bright_white()
+    );
 
     let spinner = create_spinner("Uploading audio and issuing credential...");
 
     let client = reqwest::Client::new();
-    let audio_bytes = std::fs::read(&audio_file)
-        .context("Failed to read audio file")?;
+    let audio_bytes = std::fs::read(&audio_file).context("Failed to read audio file")?;
     let form = reqwest::multipart::Form::new()
         .text("challenge_id", challenge_id.clone())
-        .part("audio", reqwest::multipart::Part::bytes(audio_bytes)
-            .file_name("audio.wav")
-            .mime_str("audio/wav")?);
+        .part(
+            "audio",
+            reqwest::multipart::Part::bytes(audio_bytes)
+                .file_name("audio.wav")
+                .mime_str("audio/wav")?,
+        );
 
     let response = client
         .post(&format!("{}/api/v1/credentials/issue", cli.server))
@@ -236,10 +258,21 @@ async fn issue_credential(cli: &Cli, challenge_id: Option<String>, audio_path: O
 
     println!();
     println!("{}", "🎉 Credential Issued Successfully!".green().bold());
-    println!("  Processing Time: {}", issuance_response.metadata.processing_time.bright_white());
-    println!("  Audio Quality: {}", issuance_response.metadata.audio_quality.bright_white());
-    println!("  Confidence: {:.2}%", (issuance_response.metadata.confidence * 100.0).to_string().bright_white());
-    
+    println!(
+        "  Processing Time: {}",
+        issuance_response.metadata.processing_time.bright_white()
+    );
+    println!(
+        "  Audio Quality: {}",
+        issuance_response.metadata.audio_quality.bright_white()
+    );
+    println!(
+        "  Confidence: {:.2}%",
+        (issuance_response.metadata.confidence * 100.0)
+            .to_string()
+            .bright_white()
+    );
+
     println!();
     println!("{}", "🔑 JWT Credential:".cyan().bold());
     println!("{}", issuance_response.credential.dimmed());
@@ -248,9 +281,11 @@ async fn issue_credential(cli: &Cli, challenge_id: Option<String>, audio_path: O
         println!();
         println!("{}", "💡 Next Steps:".cyan().bold());
         println!("  1. Save this credential token");
-        println!("  2. Verify with: {} --credential \"{}\"", 
-                 "voicecred verify".green(), 
-                 &issuance_response.credential[..50]);
+        println!(
+            "  2. Verify with: {} --credential \"{}\"",
+            "voicecred verify".green(),
+            &issuance_response.credential[..50]
+        );
     }
 
     Ok(())
@@ -270,7 +305,10 @@ async fn verify_credential(
         None => {
             println!("No challenge ID provided. Generating new challenge...");
             let challenge = fetch_challenge(&cli).await?;
-            println!("Generated verification challenge: \"{}\"", challenge.text.italic());
+            println!(
+                "Generated verification challenge: \"{}\"",
+                challenge.text.italic()
+            );
             challenge.id
         }
     };
@@ -285,19 +323,24 @@ async fn verify_credential(
     };
 
     println!("Using challenge ID: {}", challenge_id.bright_white());
-    println!("Using audio file: {}", audio_file.display().to_string().bright_white());
+    println!(
+        "Using audio file: {}",
+        audio_file.display().to_string().bright_white()
+    );
 
     let spinner = create_spinner("Uploading audio and verifying credential...");
 
     let client = reqwest::Client::new();
-    let audio_bytes = std::fs::read(&audio_file)
-        .context("Failed to read audio file")?;
+    let audio_bytes = std::fs::read(&audio_file).context("Failed to read audio file")?;
     let form = reqwest::multipart::Form::new()
         .text("challenge_id", challenge_id.clone())
         .text("credential", credential.clone())
-        .part("audio", reqwest::multipart::Part::bytes(audio_bytes)
-            .file_name("audio.wav")
-            .mime_str("audio/wav")?);
+        .part(
+            "audio",
+            reqwest::multipart::Part::bytes(audio_bytes)
+                .file_name("audio.wav")
+                .mime_str("audio/wav")?,
+        );
 
     let response = client
         .post(&format!("{}/api/v1/credentials/verify", cli.server))
@@ -321,16 +364,44 @@ async fn verify_credential(
     println!();
     if verification_response.verified {
         println!("{}", "🎉 Verification SUCCESSFUL!".green().bold());
-        println!("  ✓ Voice Match: {}", format_bool(verification_response.details.voice_match));
-        println!("  ✓ Credential Valid: {}", format_bool(verification_response.details.credential_valid));
-        println!("  ✓ Confidence: {:.1}%", (verification_response.confidence * 100.0).to_string().bright_white());
-        println!("  ✓ Processing Time: {}", verification_response.details.processing_time.bright_white());
+        println!(
+            "  ✓ Voice Match: {}",
+            format_bool(verification_response.details.voice_match)
+        );
+        println!(
+            "  ✓ Credential Valid: {}",
+            format_bool(verification_response.details.credential_valid)
+        );
+        println!(
+            "  ✓ Confidence: {:.1}%",
+            (verification_response.confidence * 100.0)
+                .to_string()
+                .bright_white()
+        );
+        println!(
+            "  ✓ Processing Time: {}",
+            verification_response.details.processing_time.bright_white()
+        );
     } else {
         println!("{}", "❌ Verification FAILED".red().bold());
-        println!("  Voice Match: {}", format_bool(verification_response.details.voice_match));
-        println!("  Credential Valid: {}", format_bool(verification_response.details.credential_valid));
-        println!("  Confidence: {:.1}%", (verification_response.confidence * 100.0).to_string().dimmed());
-        println!("  Processing Time: {}", verification_response.details.processing_time.dimmed());
+        println!(
+            "  Voice Match: {}",
+            format_bool(verification_response.details.voice_match)
+        );
+        println!(
+            "  Credential Valid: {}",
+            format_bool(verification_response.details.credential_valid)
+        );
+        println!(
+            "  Confidence: {:.1}%",
+            (verification_response.confidence * 100.0)
+                .to_string()
+                .dimmed()
+        );
+        println!(
+            "  Processing Time: {}",
+            verification_response.details.processing_time.dimmed()
+        );
     }
 
     Ok(())
@@ -338,7 +409,10 @@ async fn verify_credential(
 
 async fn run_demo(cli: &Cli) -> Result<()> {
     println!("{}", "🚀 VoiceCred End-to-End Demo".bright_blue().bold());
-    println!("{}", "This demo will walk through the complete workflow".dimmed());
+    println!(
+        "{}",
+        "This demo will walk through the complete workflow".dimmed()
+    );
     println!();
 
     // Check server health first
@@ -347,7 +421,12 @@ async fn run_demo(cli: &Cli) -> Result<()> {
     println!();
 
     // Step 1: Generate challenge
-    println!("{}", "Step 2: Generating challenge for credential issuance...".cyan().bold());
+    println!(
+        "{}",
+        "Step 2: Generating challenge for credential issuance..."
+            .cyan()
+            .bold()
+    );
     let challenge = fetch_challenge(cli).await?;
     println!("📝 Challenge: \"{}\"", challenge.text.italic());
     println!("🆔 Challenge ID: {}", challenge.id.bright_white());
@@ -365,16 +444,18 @@ async fn run_demo(cli: &Cli) -> Result<()> {
     // Step 2: Issue credential
     println!("{}", "Step 3: Issuing voice credential...".cyan().bold());
     let audio_file = create_mock_audio("demo-issuance").await?;
-    
+
     let spinner = create_spinner("Processing audio and issuing credential...");
     let client = reqwest::Client::new();
-    let audio_bytes = std::fs::read(&audio_file)
-        .context("Failed to read audio file")?;
+    let audio_bytes = std::fs::read(&audio_file).context("Failed to read audio file")?;
     let form = reqwest::multipart::Form::new()
         .text("challenge_id", challenge.id.clone())
-        .part("audio", reqwest::multipart::Part::bytes(audio_bytes)
-            .file_name("audio.wav")
-            .mime_str("audio/wav")?);
+        .part(
+            "audio",
+            reqwest::multipart::Part::bytes(audio_bytes)
+                .file_name("audio.wav")
+                .mime_str("audio/wav")?,
+        );
 
     let response = client
         .post(&format!("{}/api/v1/credentials/issue", cli.server))
@@ -391,14 +472,28 @@ async fn run_demo(cli: &Cli) -> Result<()> {
         .context("Failed to parse issuance response")?;
 
     println!("🎫 Credential issued successfully!");
-    println!("   Confidence: {:.1}%", (issuance_response.metadata.confidence * 100.0));
-    println!("   Processing: {}", issuance_response.metadata.processing_time);
+    println!(
+        "   Confidence: {:.1}%",
+        (issuance_response.metadata.confidence * 100.0)
+    );
+    println!(
+        "   Processing: {}",
+        issuance_response.metadata.processing_time
+    );
     println!();
 
     // Step 3: Generate verification challenge
-    println!("{}", "Step 4: Generating challenge for verification...".cyan().bold());
+    println!(
+        "{}",
+        "Step 4: Generating challenge for verification..."
+            .cyan()
+            .bold()
+    );
     let verification_challenge = fetch_challenge(cli).await?;
-    println!("📝 Verification Challenge: \"{}\"", verification_challenge.text.italic());
+    println!(
+        "📝 Verification Challenge: \"{}\"",
+        verification_challenge.text.italic()
+    );
     println!();
 
     // Pause for user to read
@@ -413,16 +508,19 @@ async fn run_demo(cli: &Cli) -> Result<()> {
     // Step 4: Verify credential
     println!("{}", "Step 5: Verifying voice credential...".cyan().bold());
     let verification_audio = create_mock_audio("demo-verification").await?;
-    
+
     let spinner = create_spinner("Processing verification audio...");
-    let verification_audio_bytes = std::fs::read(&verification_audio)
-        .context("Failed to read verification audio")?;
+    let verification_audio_bytes =
+        std::fs::read(&verification_audio).context("Failed to read verification audio")?;
     let form = reqwest::multipart::Form::new()
         .text("challenge_id", verification_challenge.id.clone())
         .text("credential", issuance_response.credential.clone())
-        .part("audio", reqwest::multipart::Part::bytes(verification_audio_bytes)
-            .file_name("audio.wav")
-            .mime_str("audio/wav")?);
+        .part(
+            "audio",
+            reqwest::multipart::Part::bytes(verification_audio_bytes)
+                .file_name("audio.wav")
+                .mime_str("audio/wav")?,
+        );
 
     let response = client
         .post(&format!("{}/api/v1/credentials/verify", cli.server))
@@ -440,10 +538,19 @@ async fn run_demo(cli: &Cli) -> Result<()> {
 
     println!();
     if verification_response.verified {
-        println!("{}", "🎉 DEMO COMPLETE - Verification SUCCESSFUL!".green().bold());
-        println!("{}", "✓ The voice credential system is working end-to-end".green());
+        println!(
+            "{}",
+            "🎉 DEMO COMPLETE - Verification SUCCESSFUL!".green().bold()
+        );
+        println!(
+            "{}",
+            "✓ The voice credential system is working end-to-end".green()
+        );
     } else {
-        println!("{}", "⚠️  DEMO COMPLETE - Verification failed".yellow().bold());
+        println!(
+            "{}",
+            "⚠️  DEMO COMPLETE - Verification failed".yellow().bold()
+        );
         println!("{}", "This may be expected with mock audio data".dimmed());
     }
 
@@ -452,11 +559,22 @@ async fn run_demo(cli: &Cli) -> Result<()> {
     println!("  1. ✓ Challenge generation");
     println!("  2. ✓ Voice credential issuance");
     println!("  3. ✓ Verification challenge generation");
-    println!("  4. {} Voice credential verification", 
-             if verification_response.verified { "✓" } else { "⚠️" });
-    
+    println!(
+        "  4. {} Voice credential verification",
+        if verification_response.verified {
+            "✓"
+        } else {
+            "⚠️"
+        }
+    );
+
     println!();
-    println!("{}", "🔗 Complete workflow demonstrated successfully!".bright_green().bold());
+    println!(
+        "{}",
+        "🔗 Complete workflow demonstrated successfully!"
+            .bright_green()
+            .bold()
+    );
 
     Ok(())
 }
@@ -466,7 +584,7 @@ async fn check_health(cli: &Cli) -> Result<()> {
 
     let client = reqwest::Client::new();
     let start_time = Instant::now();
-    
+
     let response = client
         .get(&format!("{}/health", cli.server))
         .timeout(Duration::from_secs(5))
@@ -479,7 +597,10 @@ async fn check_health(cli: &Cli) -> Result<()> {
     if response.status().is_success() {
         println!("✅ Server is {}", "healthy".green().bold());
         println!("   URL: {}", cli.server.bright_white());
-        println!("   Response time: {}ms", elapsed.as_millis().to_string().bright_white());
+        println!(
+            "   Response time: {}ms",
+            elapsed.as_millis().to_string().bright_white()
+        );
     } else {
         anyhow::bail!("❌ Server health check failed: {}", response.status());
     }
@@ -513,7 +634,9 @@ async fn create_mock_audio(prefix: &str) -> Result<PathBuf> {
     use rand::Rng;
 
     let temp_dir = tempfile::tempdir().context("Failed to create temp directory")?;
-    let audio_path = temp_dir.path().join(format!("{}-{}.wav", prefix, Uuid::new_v4()));
+    let audio_path = temp_dir
+        .path()
+        .join(format!("{}-{}.wav", prefix, Uuid::new_v4()));
 
     let spec = WavSpec {
         channels: 1,
@@ -522,23 +645,23 @@ async fn create_mock_audio(prefix: &str) -> Result<PathBuf> {
         sample_format: hound::SampleFormat::Int,
     };
 
-    let mut writer = WavWriter::create(&audio_path, spec)
-        .context("Failed to create WAV file")?;
+    let mut writer = WavWriter::create(&audio_path, spec).context("Failed to create WAV file")?;
 
     let mut rng = rand::thread_rng();
-    
+
     // Generate 3 seconds of mock audio with some variety
     for i in 0..48000 {
         let t = i as f32 / 16000.0;
-        
+
         // Create a more realistic audio pattern with multiple frequency components
         let sample = (440.0 * 2.0 * std::f32::consts::PI * t).sin() * 0.3
             + (880.0 * 2.0 * std::f32::consts::PI * t).sin() * 0.2
             + (1320.0 * 2.0 * std::f32::consts::PI * t).sin() * 0.1
             + rng.gen_range(-0.1..0.1); // Add some noise
-        
+
         let amplitude = 32767.0 * sample;
-        writer.write_sample(amplitude as i16)
+        writer
+            .write_sample(amplitude as i16)
             .context("Failed to write audio sample")?;
     }
 

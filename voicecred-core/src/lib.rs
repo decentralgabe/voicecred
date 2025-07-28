@@ -12,14 +12,17 @@ pub mod voice;
 
 // Re-export commonly used types
 pub use challenge::{Challenge, ChallengeGenerator};
-pub use credential::{Credential, CredentialIssuer, CredentialVerifier, VoiceCredentialClaims, JwtVerificationResult};
+pub use credential::{
+    Credential, CredentialIssuer, CredentialVerifier, JwtVerificationResult, VoiceCredentialClaims,
+};
 pub use error::{Result, VoiceCredError};
-pub use voice::{VoiceTemplate, VoiceComparator};
+pub use voice::{VoiceComparator, VoiceTemplate};
 
 /// Prelude module for convenient imports
 pub mod prelude {
     pub use crate::{
-        Challenge, ChallengeGenerator, Credential, CredentialIssuer, CredentialVerifier, 
-        VoiceCredentialClaims, JwtVerificationResult, Result, VoiceCredError, VoiceComparator, VoiceTemplate,
+        Challenge, ChallengeGenerator, Credential, CredentialIssuer, CredentialVerifier,
+        JwtVerificationResult, Result, VoiceComparator, VoiceCredError, VoiceCredentialClaims,
+        VoiceTemplate,
     };
 }

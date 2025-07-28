@@ -1,5 +1,5 @@
 //! SpeechBrain integration via PyO3
-//! 
+//!
 //! This module provides real SpeechBrain ECAPA-TDNN model integration
 //! for extracting voice embeddings from audio data.
 
@@ -35,27 +35,32 @@ impl SpeechBrainWrapper {
             // Import our Python module
             let sys = py.import("sys")?;
             let path: &PyList = sys.getattr("path")?.downcast()?;
-            
+
             // Add the python directory to Python path
             let python_dir = std::env::current_dir()
-                .map_err(|e| pyo3::PyErr::new::<pyo3::exceptions::PyIOError, _>(format!("Failed to get current dir: {}", e)))?
+                .map_err(|e| {
+                    pyo3::PyErr::new::<pyo3::exceptions::PyIOError, _>(format!(
+                        "Failed to get current dir: {}",
+                        e
+                    ))
+                })?
                 .join("voicecred-voice/python");
-            
+
             path.insert(0, python_dir.to_string_lossy().as_ref())?;
-            
+
             // Import our speechbrain wrapper
             let module = py.import("speechbrain_wrapper")?;
-            
+
             // Initialize the model
             module.call_method0("initialize_model")?;
-            
+
             // Store module reference
             self.python_module = Some(module.into());
             self.is_loaded = true;
-            
+
             Ok(())
         });
-        
+
         result.map_err(|e: PyErr| VoiceProcessingError::Python(e))
     }
 
@@ -63,41 +68,45 @@ impl SpeechBrainWrapper {
     pub async fn extract_embedding(&self, audio_buffer: &AudioBuffer) -> Result<Vec<f32>> {
         if !self.is_loaded {
             return Err(VoiceProcessingError::model_loading(
-                "SpeechBrain model not initialized".to_string()
+                "SpeechBrain model not initialized".to_string(),
             ));
         }
 
-        let python_module = self.python_module.as_ref()
-            .ok_or_else(|| VoiceProcessingError::internal("Python module not loaded".to_string()))?;
+        let python_module = self.python_module.as_ref().ok_or_else(|| {
+            VoiceProcessingError::internal("Python module not loaded".to_string())
+        })?;
 
         let result = Python::with_gil(|py| -> PyResult<Vec<f32>> {
             let module = python_module.as_ref(py);
-            
+
             // Convert audio samples to Python list
             let audio_list = PyList::new(py, &audio_buffer.samples);
             let sample_rate = audio_buffer.sample_rate;
-            
+
             // Call the extract_embedding function
             let result = module.call_method1("extract_embedding", (audio_list, sample_rate))?;
-            
+
             // Convert result back to Vec<f32>
             let embedding_list: &PyList = result.downcast()?;
             let mut embedding = Vec::with_capacity(192);
-            
+
             for item in embedding_list.iter() {
                 let value: f32 = item.extract()?;
                 embedding.push(value);
             }
-            
+
             if embedding.len() != 192 {
                 return Err(pyo3::PyErr::new::<pyo3::exceptions::PyValueError, _>(
-                    format!("Expected 192-dimensional embedding, got {}", embedding.len())
+                    format!(
+                        "Expected 192-dimensional embedding, got {}",
+                        embedding.len()
+                    ),
                 ));
             }
-            
+
             Ok(embedding)
         });
-        
+
         result.map_err(|e: PyErr| VoiceProcessingError::Python(e))
     }
 
@@ -115,13 +124,14 @@ impl SpeechBrainWrapper {
     pub fn calculate_similarity(&self, embedding1: &[f32], embedding2: &[f32]) -> Result<f32> {
         if embedding1.len() != embedding2.len() {
             return Err(VoiceProcessingError::internal(
-                "Embedding dimensions do not match".to_string()
+                "Embedding dimensions do not match".to_string(),
             ));
         }
 
         if embedding1.len() != 192 {
             return Err(VoiceProcessingError::internal(format!(
-                "Expected 192-dimensional embeddings, got {}", embedding1.len()
+                "Expected 192-dimensional embeddings, got {}",
+                embedding1.len()
             )));
         }
 
@@ -129,22 +139,23 @@ impl SpeechBrainWrapper {
         if let Some(python_module) = &self.python_module {
             let result = Python::with_gil(|py| -> PyResult<f32> {
                 let module = python_module.as_ref(py);
-                
+
                 // Convert embeddings to Python lists
                 let emb1_list = PyList::new(py, embedding1);
                 let emb2_list = PyList::new(py, embedding2);
-                
+
                 // Call the calculate_similarity function
                 let result = module.call_method1("calculate_similarity", (emb1_list, emb2_list))?;
                 let similarity: f32 = result.extract()?;
-                
+
                 Ok(similarity)
             });
-            
+
             result.map_err(|e: PyErr| VoiceProcessingError::Python(e))
         } else {
             // Fallback to Rust implementation
-            let dot_product: f32 = embedding1.iter()
+            let dot_product: f32 = embedding1
+                .iter()
                 .zip(embedding2.iter())
                 .map(|(a, b)| a * b)
                 .sum();
@@ -154,7 +165,7 @@ impl SpeechBrainWrapper {
 
             if norm1 == 0.0 || norm2 == 0.0 {
                 return Err(VoiceProcessingError::internal(
-                    "Zero-norm embedding vector".to_string()
+                    "Zero-norm embedding vector".to_string(),
                 ));
             }
 
@@ -183,11 +194,13 @@ mod tests {
     #[test]
     fn test_similarity_calculation() {
         let wrapper = SpeechBrainWrapper::new();
-        
+
         // Test identical embeddings
         let embedding1 = vec![1.0; 192];
         let embedding2 = vec![1.0; 192];
-        let similarity = wrapper.calculate_similarity(&embedding1, &embedding2).unwrap();
+        let similarity = wrapper
+            .calculate_similarity(&embedding1, &embedding2)
+            .unwrap();
         assert!((similarity - 1.0).abs() < 1e-6);
 
         // Test orthogonal embeddings
@@ -195,17 +208,21 @@ mod tests {
         embedding3[0] = 1.0;
         let mut embedding4 = vec![0.0; 192];
         embedding4[1] = 1.0;
-        let similarity = wrapper.calculate_similarity(&embedding3, &embedding4).unwrap();
+        let similarity = wrapper
+            .calculate_similarity(&embedding3, &embedding4)
+            .unwrap();
         assert!(similarity.abs() < 1e-6);
     }
 
     #[test]
     fn test_dimension_validation() {
         let wrapper = SpeechBrainWrapper::new();
-        
+
         let embedding1 = vec![1.0; 100]; // Wrong dimension
         let embedding2 = vec![1.0; 192];
-        
-        assert!(wrapper.calculate_similarity(&embedding1, &embedding2).is_err());
+
+        assert!(wrapper
+            .calculate_similarity(&embedding1, &embedding2)
+            .is_err());
     }
 }

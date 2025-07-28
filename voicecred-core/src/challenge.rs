@@ -2,7 +2,7 @@
 
 use crate::error::{Result, VoiceCredError};
 use chrono::{DateTime, Duration, Utc};
-use rand::{thread_rng, seq::SliceRandom, Rng};
+use rand::{seq::SliceRandom, thread_rng, Rng};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -179,19 +179,24 @@ impl ChallengeGenerator {
     /// Select high-entropy text from the phrase pool
     fn select_high_entropy_text(&self) -> Result<String> {
         let mut rng = thread_rng();
-        
+
         // Optionally combine multiple phrases for higher entropy
         if rng.gen_bool(0.3) {
             // 30% chance to combine two phrases
-            let phrase1 = self.phrase_pool.choose(&mut rng)
+            let phrase1 = self
+                .phrase_pool
+                .choose(&mut rng)
                 .ok_or_else(|| VoiceCredError::internal("Empty phrase pool"))?;
-            let phrase2 = self.phrase_pool.choose(&mut rng)
+            let phrase2 = self
+                .phrase_pool
+                .choose(&mut rng)
                 .ok_or_else(|| VoiceCredError::internal("Empty phrase pool"))?;
-            
+
             Ok(format!("{}. {}", phrase1, phrase2))
         } else {
             // 70% chance to use a single phrase
-            self.phrase_pool.choose(&mut rng)
+            self.phrase_pool
+                .choose(&mut rng)
                 .cloned()
                 .ok_or_else(|| VoiceCredError::internal("Empty phrase pool"))
         }
@@ -202,7 +207,7 @@ impl ChallengeGenerator {
         // Simplified entropy calculation based on character diversity
         let mut char_counts = HashMap::new();
         let text_lower = text.to_lowercase();
-        
+
         for ch in text_lower.chars() {
             if ch.is_alphabetic() {
                 *char_counts.entry(ch).or_insert(0) += 1;
@@ -229,7 +234,7 @@ impl ChallengeGenerator {
     fn calculate_phoneme_diversity(&self, text: &str) -> f32 {
         let text_lower = text.to_lowercase();
         let mut unique_phonemes = std::collections::HashSet::new();
-        
+
         for ch in text_lower.chars() {
             if self.phoneme_map.contains_key(&ch) {
                 unique_phonemes.insert(ch);
@@ -243,14 +248,14 @@ impl ChallengeGenerator {
     /// Create simplified phoneme frequency map
     fn create_phoneme_map() -> HashMap<char, f32> {
         let mut map = HashMap::new();
-        
+
         // Vowels
         map.insert('a', 8.12);
         map.insert('e', 12.02);
         map.insert('i', 6.97);
         map.insert('o', 7.68);
         map.insert('u', 2.88);
-        
+
         // Common consonants
         map.insert('r', 5.99);
         map.insert('t', 9.06);
@@ -273,7 +278,7 @@ impl ChallengeGenerator {
         map.insert('z', 0.07);
         map.insert('j', 0.15);
         map.insert('q', 0.10);
-        
+
         map
     }
 }
@@ -291,13 +296,8 @@ mod tests {
     #[test]
     fn test_challenge_creation() {
         let text = "The quick brown fox jumps over the lazy dog".to_string();
-        let challenge = Challenge::new(
-            text.clone(),
-            128,
-            0.8,
-            Duration::hours(1),
-            "en".to_string(),
-        );
+        let challenge =
+            Challenge::new(text.clone(), 128, 0.8, Duration::hours(1), "en".to_string());
 
         assert_eq!(challenge.text, text);
         assert_eq!(challenge.entropy_bits, 128);
@@ -319,7 +319,7 @@ mod tests {
 
         // Wait for expiration
         std::thread::sleep(std::time::Duration::from_millis(2));
-        
+
         assert!(challenge.is_expired());
         assert!(!challenge.is_valid());
         assert!(challenge.time_remaining().is_none());
@@ -354,22 +354,22 @@ mod tests {
     #[test]
     fn test_entropy_calculation() {
         let generator = ChallengeGenerator::new();
-        
+
         // Simple text should have lower entropy
         let entropy1 = generator.calculate_phonetic_entropy("aaa");
         let entropy2 = generator.calculate_phonetic_entropy("the quick brown fox");
-        
+
         assert!(entropy2 > entropy1);
     }
 
     #[test]
     fn test_phoneme_diversity() {
         let generator = ChallengeGenerator::new();
-        
+
         // Text with more diverse letters should have higher diversity
         let diversity1 = generator.calculate_phoneme_diversity("aaa");
         let diversity2 = generator.calculate_phoneme_diversity("abcdefghijklmnop");
-        
+
         assert!(diversity2 > diversity1);
     }
 }

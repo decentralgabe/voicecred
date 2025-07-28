@@ -41,7 +41,7 @@ pub struct IssuanceMetadata {
     pub processing_time: String,
     #[serde(rename = "audioQuality")]
     pub audio_quality: String,
-    #[serde(rename = "templateVersion")]  
+    #[serde(rename = "templateVersion")]
     pub template_version: String,
 }
 

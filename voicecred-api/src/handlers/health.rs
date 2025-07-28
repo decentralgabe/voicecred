@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 pub async fn health_check() -> Json<Value> {
     // Check SpeechBrain model status
     let speechbrain_status = check_speechbrain_status().await;
-    
+
     Json(json!({
         "status": "healthy",
         "timestamp": chrono::Utc::now(),
@@ -26,11 +26,11 @@ async fn check_speechbrain_status() -> Value {
                 "model_version": "speechbrain/spkrec-ecapa-voxceleb",
                 "embedding_dimensions": 192
             })
-        },
+        }
         Err(error) => {
             json!({
                 "model_loaded": false,
-                "model_version": "unavailable", 
+                "model_version": "unavailable",
                 "embedding_dimensions": 0,
                 "error": error.to_string()
             })

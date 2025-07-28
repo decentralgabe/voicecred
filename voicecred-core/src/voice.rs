@@ -97,10 +97,14 @@ impl VoiceComparator {
     }
 
     /// Calculate cosine similarity between two voice templates
-    pub fn cosine_similarity(&self, template1: &VoiceTemplate, template2: &VoiceTemplate) -> Result<f32> {
+    pub fn cosine_similarity(
+        &self,
+        template1: &VoiceTemplate,
+        template2: &VoiceTemplate,
+    ) -> Result<f32> {
         if !template1.is_compatible(template2) {
             return Err(VoiceCredError::internal(
-                "Incompatible voice templates for comparison"
+                "Incompatible voice templates for comparison",
             ));
         }
 
@@ -124,7 +128,11 @@ impl VoiceComparator {
     }
 
     /// Compare two voice templates and return verification result
-    pub fn compare(&self, template1: &VoiceTemplate, template2: &VoiceTemplate) -> Result<VoiceVerificationResult> {
+    pub fn compare(
+        &self,
+        template1: &VoiceTemplate,
+        template2: &VoiceTemplate,
+    ) -> Result<VoiceVerificationResult> {
         let similarity = self.cosine_similarity(template1, template2)?;
         let verified = similarity >= self.threshold;
 
@@ -168,7 +176,7 @@ mod tests {
     fn test_voice_template_creation() {
         let embedding = vec![0.1; 192];
         let template = create_test_template(embedding.clone());
-        
+
         assert_eq!(template.embedding, embedding);
         assert_eq!(template.normalization, NormType::L2);
         assert_eq!(template.version, "test-v1.0");
@@ -191,7 +199,8 @@ mod tests {
     fn test_template_compatibility() {
         let template1 = create_test_template(vec![0.1; 192]);
         let template2 = create_test_template(vec![0.2; 192]);
-        let template3 = VoiceTemplate::new(vec![0.1; 192], NormType::MinMax, "test-v1.0".to_string());
+        let template3 =
+            VoiceTemplate::new(vec![0.1; 192], NormType::MinMax, "test-v1.0".to_string());
 
         assert!(template1.is_compatible(&template2));
         assert!(!template1.is_compatible(&template3)); // Different normalization
@@ -200,27 +209,31 @@ mod tests {
     #[test]
     fn test_cosine_similarity() {
         let comparator = VoiceComparator::new();
-        
+
         // Identical vectors should have similarity 1.0
         let template1 = create_test_template(vec![1.0, 0.0]);
         let template2 = create_test_template(vec![1.0, 0.0]);
-        let similarity = comparator.cosine_similarity(&template1, &template2).unwrap();
+        let similarity = comparator
+            .cosine_similarity(&template1, &template2)
+            .unwrap();
         assert!((similarity - 1.0).abs() < 1e-6);
 
         // Orthogonal vectors should have similarity 0.0
         let template3 = create_test_template(vec![1.0, 0.0]);
         let template4 = create_test_template(vec![0.0, 1.0]);
-        let similarity = comparator.cosine_similarity(&template3, &template4).unwrap();
+        let similarity = comparator
+            .cosine_similarity(&template3, &template4)
+            .unwrap();
         assert!(similarity.abs() < 1e-6);
     }
 
     #[test]
     fn test_voice_comparison() {
         let comparator = VoiceComparator::with_threshold(0.8);
-        
+
         let template1 = create_test_template(vec![1.0; 192]);
         let template2 = create_test_template(vec![0.9; 192]);
-        
+
         let result = comparator.compare(&template1, &template2).unwrap();
         assert!(result.similarity > 0.0);
         assert_eq!(result.threshold, 0.8);

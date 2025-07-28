@@ -6,11 +6,11 @@ use crate::{
     error::{Result, VoiceCredError},
     voice::VoiceTemplate,
 };
+use base64::engine::{general_purpose::STANDARD, Engine};
 use chrono::Utc;
+use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, TokenData, Validation};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use base64::engine::{Engine, general_purpose::STANDARD};
-use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, TokenData, Validation};
 
 /// Voice credential as a JWT string
 pub type Credential = String;
@@ -36,7 +36,7 @@ pub struct VoiceCredentialClaims {
     pub iat: i64,
     /// JWT ID
     pub jti: String,
-    
+
     // Voice credential specific claims
     /// Voice template (base64 encoded)
     pub voice_template: String,
@@ -86,12 +86,13 @@ impl VoiceCredentialClaims {
 
     /// Extract voice template from claims
     pub fn extract_voice_template(&self) -> Result<VoiceTemplate> {
-        let template_bytes = STANDARD.decode(&self.voice_template)
-            .map_err(|e| VoiceCredError::credential_validation(format!("Invalid template encoding: {}", e)))?;
-        
+        let template_bytes = STANDARD.decode(&self.voice_template).map_err(|e| {
+            VoiceCredError::credential_validation(format!("Invalid template encoding: {}", e))
+        })?;
+
         let template: VoiceTemplate = serde_json::from_slice(&template_bytes)?;
         template.validate()?;
-        
+
         Ok(template)
     }
 
@@ -150,7 +151,7 @@ impl CredentialIssuer {
         // Validate challenge
         if !challenge.is_valid() {
             return Err(VoiceCredError::invalid_challenge(
-                "Challenge is expired or already used"
+                "Challenge is expired or already used",
             ));
         }
 
@@ -170,7 +171,7 @@ impl CredentialIssuer {
         // Create JWT header
         let header = Header::new(Algorithm::EdDSA);
 
-        // Create encoding key from our key pair  
+        // Create encoding key from our key pair
         let private_key_bytes = self.key_pair.private_key_bytes();
         let encoding_key = EncodingKey::from_ed_der(&private_key_bytes);
 
@@ -208,19 +209,24 @@ impl CredentialVerifier {
     }
 
     /// Add a trusted issuer
-    pub fn add_trusted_issuer(&mut self, issuer_id: String, public_key: ed25519_dalek::VerifyingKey) {
+    pub fn add_trusted_issuer(
+        &mut self,
+        issuer_id: String,
+        public_key: ed25519_dalek::VerifyingKey,
+    ) {
         self.trusted_issuers.insert(issuer_id, public_key);
     }
 
     /// Verify a JWT credential's signature and validity
     pub fn verify_credential(&self, credential: &Credential) -> Result<JwtVerificationResult> {
         // First, try to decode without verification to get the issuer
-        let header = jsonwebtoken::decode_header(credential)
-            .map_err(|e| VoiceCredError::credential_validation(format!("Invalid JWT header: {}", e)))?;
+        let header = jsonwebtoken::decode_header(credential).map_err(|e| {
+            VoiceCredError::credential_validation(format!("Invalid JWT header: {}", e))
+        })?;
 
         if header.alg != Algorithm::EdDSA {
             return Err(VoiceCredError::credential_validation(
-                "Unsupported JWT algorithm, expected EdDSA".to_string()
+                "Unsupported JWT algorithm, expected EdDSA".to_string(),
             ));
         }
 
@@ -233,12 +239,15 @@ impl CredentialVerifier {
                 validation.insecure_disable_signature_validation();
                 validation
             },
-        ).map_err(|e| VoiceCredError::credential_validation(format!("Invalid JWT format: {}", e)))?;
+        )
+        .map_err(|e| VoiceCredError::credential_validation(format!("Invalid JWT format: {}", e)))?;
 
         let claims = token_data_unverified.claims;
-        
+
         // Check if issuer is trusted
-        let public_key = self.trusted_issuers.get(&claims.iss)
+        let public_key = self
+            .trusted_issuers
+            .get(&claims.iss)
             .ok_or_else(|| VoiceCredError::credential_validation("Untrusted issuer".to_string()))?;
 
         // Create decoding key from public key
@@ -248,19 +257,20 @@ impl CredentialVerifier {
         // Verify the JWT signature
         let mut validation = Validation::new(Algorithm::EdDSA);
         validation.set_issuer(&[&claims.iss]);
-        
-        let token_data: TokenData<VoiceCredentialClaims> = jsonwebtoken::decode(
-            credential,
-            &decoding_key,
-            &validation,
-        ).map_err(|e| VoiceCredError::credential_validation(format!("JWT verification failed: {}", e)))?;
+
+        let token_data: TokenData<VoiceCredentialClaims> =
+            jsonwebtoken::decode(credential, &decoding_key, &validation).map_err(|e| {
+                VoiceCredError::credential_validation(format!("JWT verification failed: {}", e))
+            })?;
 
         let verified_claims = token_data.claims;
 
         // Check expiration
         let not_expired = !verified_claims.is_expired();
         if !not_expired {
-            return Err(VoiceCredError::credential_validation("Credential has expired".to_string()));
+            return Err(VoiceCredError::credential_validation(
+                "Credential has expired".to_string(),
+            ));
         }
 
         // Extract voice template
@@ -272,7 +282,6 @@ impl CredentialVerifier {
             voice_template,
         })
     }
-
 }
 
 impl Default for CredentialVerifier {
@@ -302,27 +311,29 @@ mod tests {
     fn test_jwt_credential_creation() {
         let key_pair = KeyPair::generate();
         let issuer = CredentialIssuer::new("test-issuer".to_string(), key_pair);
-        
+
         let voice_template = VoiceTemplate::new(
             vec![0.1; 192],
             crate::voice::NormType::L2,
             "test-v1.0".to_string(),
         );
-        
+
         let challenge_gen = ChallengeGenerator::new();
         let challenge = challenge_gen.generate().unwrap();
-        
-        let credential = issuer.issue_credential(
-            voice_template,
-            &challenge,
-            Some("test-user".to_string()),
-            0.95,
-        ).unwrap();
+
+        let credential = issuer
+            .issue_credential(
+                voice_template,
+                &challenge,
+                Some("test-user".to_string()),
+                0.95,
+            )
+            .unwrap();
 
         // Should be a valid JWT string
         assert!(!credential.is_empty());
         assert!(credential.contains("."));
-        
+
         // Should have 3 parts (header.payload.signature)
         let parts: Vec<&str> = credential.split('.').collect();
         assert_eq!(parts.len(), 3);
@@ -332,22 +343,24 @@ mod tests {
     fn test_jwt_credential_verification() {
         let key_pair = KeyPair::generate();
         let issuer = CredentialIssuer::new("test-issuer".to_string(), key_pair);
-        
+
         let voice_template = VoiceTemplate::new(
             vec![0.1; 192],
             crate::voice::NormType::L2,
             "test-v1.0".to_string(),
         );
-        
+
         let challenge_gen = ChallengeGenerator::new();
         let challenge = challenge_gen.generate().unwrap();
-        
-        let credential = issuer.issue_credential(
-            voice_template.clone(),
-            &challenge,
-            Some("test-user".to_string()),
-            0.95,
-        ).unwrap();
+
+        let credential = issuer
+            .issue_credential(
+                voice_template.clone(),
+                &challenge,
+                Some("test-user".to_string()),
+                0.95,
+            )
+            .unwrap();
 
         // Create verifier and add trusted issuer
         let mut verifier = CredentialVerifier::new();

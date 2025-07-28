@@ -1,7 +1,7 @@
 //! Cryptographic operations for voice credentials
 
 use crate::error::{Result, VoiceCredError};
-use ed25519_dalek::{SigningKey, VerifyingKey, Signer, Verifier};
+use ed25519_dalek::{Signer, SigningKey, Verifier, VerifyingKey};
 use rand::{rngs::OsRng, RngCore};
 
 /// Ed25519 signature wrapper
@@ -16,8 +16,10 @@ impl Signature {
 
     /// Create signature from bytes
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
-        let signature = ed25519_dalek::Signature::from_bytes(bytes.try_into()
-            .map_err(|_| VoiceCredError::cryptographic("Invalid signature length".to_string()))?);
+        let signature =
+            ed25519_dalek::Signature::from_bytes(bytes.try_into().map_err(|_| {
+                VoiceCredError::cryptographic("Invalid signature length".to_string())
+            })?);
         Ok(Self(signature))
     }
 }
@@ -36,7 +38,7 @@ impl KeyPair {
         OsRng.fill_bytes(&mut secret_bytes);
         let signing_key = SigningKey::from_bytes(&secret_bytes);
         let verifying_key = signing_key.verifying_key();
-        
+
         Self {
             signing_key,
             verifying_key,
@@ -45,10 +47,13 @@ impl KeyPair {
 
     /// Create key pair from signing key bytes
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
-        let signing_key = SigningKey::from_bytes(bytes.try_into()
-            .map_err(|_| VoiceCredError::cryptographic("Invalid key length".to_string()))?);
+        let signing_key = SigningKey::from_bytes(
+            bytes
+                .try_into()
+                .map_err(|_| VoiceCredError::cryptographic("Invalid key length".to_string()))?,
+        );
         let verifying_key = signing_key.verifying_key();
-        
+
         Ok(Self {
             signing_key,
             verifying_key,
@@ -118,10 +123,10 @@ mod tests {
     fn test_signing_and_verification() {
         let key_pair = KeyPair::generate();
         let data = b"test message";
-        
+
         let signature = key_pair.sign(data).unwrap();
         let is_valid = key_pair.verify(data, &signature).unwrap();
-        
+
         assert!(is_valid);
     }
 
@@ -129,21 +134,21 @@ mod tests {
     fn test_signature_serialization() {
         let key_pair = KeyPair::generate();
         let data = b"test message";
-        
+
         let signature = key_pair.sign(data).unwrap();
         let signature_bytes = signature.to_bytes();
         let signature_restored = Signature::from_bytes(&signature_bytes).unwrap();
-        
+
         let is_valid = key_pair.verify(data, &signature_restored).unwrap();
         assert!(is_valid);
     }
-    
+
     #[test]
     fn test_hashing() {
         let data = b"test data";
         let hash = HashUtils::sha256(data);
         let hash_hex = HashUtils::sha256_hex(data);
-        
+
         assert_eq!(hash.len(), 32);
         assert_eq!(hash_hex.len(), 64);
         assert_eq!(hash_hex, hex::encode(hash));
@@ -153,9 +158,9 @@ mod tests {
     fn test_key_pair_from_bytes() {
         let original_key_pair = KeyPair::generate();
         let private_bytes = original_key_pair.private_key_bytes();
-        
+
         let restored_key_pair = KeyPair::from_bytes(&private_bytes).unwrap();
-        
+
         assert_eq!(
             original_key_pair.public_key_bytes(),
             restored_key_pair.public_key_bytes()

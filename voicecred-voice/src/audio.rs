@@ -45,7 +45,8 @@ impl AudioBuffer {
             return self.clone();
         }
 
-        let mono_samples: Vec<f32> = self.samples
+        let mono_samples: Vec<f32> = self
+            .samples
             .chunks(self.channels as usize)
             .map(|chunk| chunk.iter().sum::<f32>() / chunk.len() as f32)
             .collect();
@@ -75,20 +76,22 @@ impl AudioBuffer {
             } else {
                 // Linear interpolation
                 let frac = src_index - src_index_floor as f32;
-                let sample = self.samples[src_index_floor] * (1.0 - frac) 
-                           + self.samples[src_index_ceil] * frac;
+                let sample = self.samples[src_index_floor] * (1.0 - frac)
+                    + self.samples[src_index_ceil] * frac;
                 resampled.push(sample);
             }
         }
 
-        Ok(AudioBuffer::new(resampled, target_sample_rate, self.channels))
+        Ok(AudioBuffer::new(
+            resampled,
+            target_sample_rate,
+            self.channels,
+        ))
     }
 
     /// Normalize audio to [-1.0, 1.0] range
     pub fn normalize(&mut self) {
-        let max_amplitude = self.samples.iter()
-            .map(|&x| x.abs())
-            .fold(0.0f32, f32::max);
+        let max_amplitude = self.samples.iter().map(|&x| x.abs()).fold(0.0f32, f32::max);
 
         if max_amplitude > 0.0 {
             let scale = 1.0 / max_amplitude;
@@ -157,11 +160,7 @@ impl AudioProcessor {
     }
 
     /// Create audio processor with custom settings
-    pub fn with_settings(
-        target_sample_rate: u32,
-        min_duration: f32,
-        highpass_cutoff: f32,
-    ) -> Self {
+    pub fn with_settings(target_sample_rate: u32, min_duration: f32, highpass_cutoff: f32) -> Self {
         Self {
             target_sample_rate,
             min_duration,
@@ -172,7 +171,8 @@ impl AudioProcessor {
     /// Preprocess audio data (decode, resample, normalize)
     pub fn preprocess(&self, audio_data: Vec<u8>) -> Result<AudioBuffer> {
         // Try to decode as WAV first
-        let audio_buffer = self.decode_wav(&audio_data)
+        let audio_buffer = self
+            .decode_wav(&audio_data)
             .or_else(|_| self.decode_mp3(&audio_data))?;
 
         // Convert to mono
@@ -197,34 +197,39 @@ impl AudioProcessor {
 
         // Simple SNR estimation based on signal variance
         let mean = audio_buffer.samples.iter().sum::<f32>() / audio_buffer.len() as f32;
-        let variance = audio_buffer.samples.iter()
+        let variance = audio_buffer
+            .samples
+            .iter()
             .map(|&x| (x - mean).powi(2))
-            .sum::<f32>() / audio_buffer.len() as f32;
-        
+            .sum::<f32>()
+            / audio_buffer.len() as f32;
+
         let signal_power = variance;
         let noise_floor = 0.001; // Assumed noise floor
         let snr_estimate = 10.0 * (signal_power / noise_floor).log10();
 
         // Detect clipping (samples at or near ±1.0)
         let clipping_threshold = 0.99;
-        let has_clipping = audio_buffer.samples.iter()
+        let has_clipping = audio_buffer
+            .samples
+            .iter()
             .any(|&x| x.abs() >= clipping_threshold);
 
         // Calculate overall quality score
         let mut score = 1.0;
-        
+
         if !sufficient_duration {
             score *= 0.3;
         }
-        
+
         if !adequate_sample_rate {
             score *= 0.5;
         }
-        
+
         if has_clipping {
             score *= 0.7;
         }
-        
+
         if snr_estimate < 10.0 {
             score *= (snr_estimate / 10.0).max(0.1);
         }
@@ -246,22 +251,29 @@ impl AudioProcessor {
 
         let spec = reader.spec();
         let samples: Result<Vec<f32>> = match spec.bits_per_sample {
-            16 => {
-                reader.samples::<i16>()
-                    .map(|s| s.map(|sample| sample as f32 / i16::MAX as f32)
-                        .map_err(|e| VoiceProcessingError::audio_format(format!("Sample read error: {}", e))))
-                    .collect()
-            }
-            32 => {
-                reader.samples::<i32>()
-                    .map(|s| s.map(|sample| sample as f32 / i32::MAX as f32)
-                        .map_err(|e| VoiceProcessingError::audio_format(format!("Sample read error: {}", e))))
-                    .collect()
-            }
+            16 => reader
+                .samples::<i16>()
+                .map(|s| {
+                    s.map(|sample| sample as f32 / i16::MAX as f32)
+                        .map_err(|e| {
+                            VoiceProcessingError::audio_format(format!("Sample read error: {}", e))
+                        })
+                })
+                .collect(),
+            32 => reader
+                .samples::<i32>()
+                .map(|s| {
+                    s.map(|sample| sample as f32 / i32::MAX as f32)
+                        .map_err(|e| {
+                            VoiceProcessingError::audio_format(format!("Sample read error: {}", e))
+                        })
+                })
+                .collect(),
             _ => {
-                return Err(VoiceProcessingError::audio_format(
-                    format!("Unsupported bits per sample: {}", spec.bits_per_sample)
-                ));
+                return Err(VoiceProcessingError::audio_format(format!(
+                    "Unsupported bits per sample: {}",
+                    spec.bits_per_sample
+                )));
             }
         };
 
@@ -273,7 +285,7 @@ impl AudioProcessor {
     fn decode_mp3(&self, _audio_data: &[u8]) -> Result<AudioBuffer> {
         // For now, return an error since MP3 decoding requires additional dependencies
         Err(VoiceProcessingError::audio_format(
-            "MP3 decoding not yet implemented. Please use WAV format.".to_string()
+            "MP3 decoding not yet implemented. Please use WAV format.".to_string(),
         ))
     }
 }
@@ -306,8 +318,12 @@ mod tests {
     fn test_audio_normalization() {
         let mut buffer = AudioBuffer::new(vec![0.5, -0.3, 0.8, -1.2], 16000, 1);
         buffer.normalize();
-        
-        let max_amplitude = buffer.samples.iter().map(|&x| x.abs()).fold(0.0f32, f32::max);
+
+        let max_amplitude = buffer
+            .samples
+            .iter()
+            .map(|&x| x.abs())
+            .fold(0.0f32, f32::max);
         assert!((max_amplitude - 1.0).abs() < 1e-6);
     }
 
@@ -316,7 +332,7 @@ mod tests {
         let stereo_samples = vec![0.5, -0.5, 0.3, -0.3, 0.8, -0.8];
         let stereo_buffer = AudioBuffer::new(stereo_samples, 16000, 2);
         let mono_buffer = stereo_buffer.to_mono();
-        
+
         assert_eq!(mono_buffer.channels, 1);
         assert_eq!(mono_buffer.len(), 3);
         assert!((mono_buffer.samples[0] - 0.0).abs() < 1e-6); // (0.5 + -0.5) / 2
@@ -327,7 +343,7 @@ mod tests {
         let processor = AudioProcessor::new();
         let buffer = create_test_audio_buffer();
         let quality = processor.assess_quality(&buffer).unwrap();
-        
+
         assert!(quality.score > 0.0);
         assert!(quality.sufficient_duration);
         assert!(quality.adequate_sample_rate);
@@ -338,7 +354,7 @@ mod tests {
     fn test_resampling() {
         let buffer = create_test_audio_buffer();
         let resampled = buffer.resample(8000).unwrap();
-        
+
         assert_eq!(resampled.sample_rate, 8000);
         assert_eq!(resampled.len(), 800); // Half the samples
     }

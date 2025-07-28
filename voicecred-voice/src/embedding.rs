@@ -6,7 +6,7 @@ use crate::{
     speechbrain::SpeechBrainWrapper,
 };
 use std::time::Instant;
-use voicecred_core::{VoiceTemplate, voice::NormType};
+use voicecred_core::{voice::NormType, VoiceTemplate};
 
 /// Result of embedding extraction
 #[derive(Debug, Clone)]
@@ -76,7 +76,7 @@ impl EmbeddingExtractor {
                 let norm: f32 = embedding.iter().map(|x| x * x).sum::<f32>().sqrt();
                 if norm == 0.0 {
                     return Err(VoiceProcessingError::embedding_extraction(
-                        "Cannot normalize zero vector".to_string()
+                        "Cannot normalize zero vector".to_string(),
                     ));
                 }
                 Ok(embedding.iter().map(|x| x / norm).collect())
@@ -85,24 +85,23 @@ impl EmbeddingExtractor {
                 let min_val = embedding.iter().fold(f32::INFINITY, |a, &b| a.min(b));
                 let max_val = embedding.iter().fold(f32::NEG_INFINITY, |a, &b| a.max(b));
                 let range = max_val - min_val;
-                
+
                 if range == 0.0 {
                     return Ok(vec![0.0; embedding.len()]);
                 }
-                
+
                 Ok(embedding.iter().map(|x| (x - min_val) / range).collect())
             }
             NormType::ZScore => {
                 let mean: f32 = embedding.iter().sum::<f32>() / embedding.len() as f32;
-                let variance: f32 = embedding.iter()
-                    .map(|x| (x - mean).powi(2))
-                    .sum::<f32>() / embedding.len() as f32;
+                let variance: f32 = embedding.iter().map(|x| (x - mean).powi(2)).sum::<f32>()
+                    / embedding.len() as f32;
                 let std_dev = variance.sqrt();
-                
+
                 if std_dev == 0.0 {
                     return Ok(vec![0.0; embedding.len()]);
                 }
-                
+
                 Ok(embedding.iter().map(|x| (x - mean) / std_dev).collect())
             }
         }
@@ -114,11 +113,9 @@ impl EmbeddingExtractor {
         let mean_abs: f32 = embedding.iter().map(|x| x.abs()).sum::<f32>() / embedding.len() as f32;
         let variance: f32 = {
             let mean: f32 = embedding.iter().sum::<f32>() / embedding.len() as f32;
-            embedding.iter()
-                .map(|x| (x - mean).powi(2))
-                .sum::<f32>() / embedding.len() as f32
+            embedding.iter().map(|x| (x - mean).powi(2)).sum::<f32>() / embedding.len() as f32
         };
-        
+
         // Higher variance and reasonable magnitude suggest better quality
         let confidence = (variance * 10.0 + mean_abs).min(1.0).max(0.0);
         confidence
@@ -148,7 +145,7 @@ mod tests {
 
         let embedding = vec![3.0, 4.0, 0.0];
         let normalized = extractor.normalize_embedding(embedding).unwrap();
-        
+
         // L2 norm should be 1.0
         let norm: f32 = normalized.iter().map(|x| x * x).sum::<f32>().sqrt();
         assert!((norm - 1.0).abs() < 1e-6);
@@ -163,7 +160,7 @@ mod tests {
 
         let embedding = vec![0.1, 0.2, -0.1, 0.3, -0.2];
         let confidence = extractor.calculate_confidence(&embedding);
-        
+
         assert!(confidence >= 0.0 && confidence <= 1.0);
     }
 }

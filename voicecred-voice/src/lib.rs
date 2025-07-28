@@ -2,23 +2,23 @@
 //!
 //! This crate provides voice processing capabilities for VoiceCred, including
 //! audio preprocessing, embedding extraction, and anti-spoofing detection.
-//! 
+//!
 //! Uses SpeechBrain integration via PyO3 FFI for real voice processing.
 
 use pyo3::prelude::*;
 
+pub mod antispoofing;
 pub mod audio;
 pub mod embedding;
 pub mod error;
 pub mod speechbrain;
-pub mod antispoofing;
 
 // Re-export commonly used types
+pub use antispoofing::{AntiSpoofingDetector, AntiSpoofingResult, SpoofingType};
 pub use audio::{AudioBuffer, AudioProcessor, AudioQuality};
 pub use embedding::{EmbeddingExtractor, EmbeddingResult};
 pub use error::{Result, VoiceProcessingError};
 pub use speechbrain::SpeechBrainWrapper;
-pub use antispoofing::{AntiSpoofingDetector, AntiSpoofingResult, SpoofingType};
 
 /// Voice processing facade that combines all functionality
 #[derive(Debug)]

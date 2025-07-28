@@ -13,7 +13,7 @@ pub async fn generate_challenge(
 ) -> Result<Json<ChallengeResponse>> {
     // Create challenge generator
     let generator = ChallengeGenerator::new();
-    
+
     // Generate challenge with custom expiration if provided
     let challenge = if let Some(expires_in) = params.expires_in {
         let expiry = chrono::Duration::seconds(expires_in as i64);

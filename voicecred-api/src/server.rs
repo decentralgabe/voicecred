@@ -14,12 +14,10 @@ pub fn create_app() -> Router {
     Router::new()
         // Health check endpoint
         .route("/health", get(health_check))
-        
         // API v1 routes
         .route("/api/v1/challenges/generate", post(generate_challenge))
         .route("/api/v1/credentials/issue", post(issue_credential))
         .route("/api/v1/credentials/verify", post(verify_credential))
-        
         // Add middleware layers
         .layer(cors_layer())
         .layer(logging_layer())
