@@ -16,6 +16,22 @@ pub async fn health_check() -> Json<Value> {
     }))
 }
 
+/// API info endpoint showing available endpoints
+pub async fn api_info() -> Json<Value> {
+    Json(json!({
+        "name": "VoiceCred API",
+        "version": env!("CARGO_PKG_VERSION"),
+        "endpoints": {
+            "GET /health": "Health check with SpeechBrain status",
+            "GET /api/v1": "API information (this endpoint)",
+            "POST /api/v1/challenges/generate": "Generate voice challenge text",
+            "POST /api/v1/credentials/issue": "Issue voice credential",
+            "POST /api/v1/credentials/verify": "Verify voice credential"
+        },
+        "documentation": "https://github.com/your-org/voicecred"
+    }))
+}
+
 /// Check SpeechBrain model availability
 async fn check_speechbrain_status() -> Value {
     // Try to create a voice processor to check model status
