@@ -13,7 +13,6 @@ serde_json.workspace = true
 uuid.workspace = true
 chrono.workspace = true
 thiserror.workspace = true
-anyhow.workspace = true
 
 # Cryptography
 ed25519-dalek.workspace = true
@@ -21,7 +20,7 @@ sha2.workspace = true
 rand.workspace = true
 
 # Additional core dependencies
-base64 = "0.21"
+base64 = "0.22.1"
 jsonwebtoken = "9.0"
 hex = "0.4"
 

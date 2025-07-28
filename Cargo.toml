@@ -1,7 +1,7 @@
 [workspace]
 members = [
     "voicecred-core",
-    "voicecred-voice", 
+    "voicecred-voice",
     "voicecred-api",
     "voicecred-cli"
 ]
@@ -21,7 +21,7 @@ serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 uuid = { version = "1.0", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
-thiserror = "1.0"
+thiserror = "2.0.12"
 anyhow = "1.0"
 
 # Cryptography
@@ -30,14 +30,13 @@ sha2 = "0.10"
 rand = "0.8"
 
 # HTTP and API
-axum = "0.7"
-tower = "0.4"
-tower-http = { version = "0.5", features = ["cors", "trace"] }
-hyper = "1.0"
-reqwest = { version = "0.11", features = ["json", "multipart"] }
+axum = "0.8.4"
+tower = "0.5.2"
+tower-http = { version = "0.6.6", features = ["cors", "trace"] }
+reqwest = { version = "0.12.22", features = ["json", "multipart"] }
 
 # Database
-sqlx = { version = "0.7", features = ["runtime-tokio-rustls", "sqlite", "chrono", "uuid"] }
+sqlx = { version = "0.8.6", features = ["runtime-tokio-rustls", "sqlite", "chrono", "uuid"] }
 
 # Logging and tracing
 tracing = "0.1"
@@ -47,7 +46,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 hound = "3.5"  # WAV file handling
 
 # Python FFI (for voicecred-voice)
-pyo3 = { version = "0.20", features = ["extension-module", "auto-initialize"] }
+pyo3 = { version = "0.20.3", features = ["extension-module", "auto-initialize"] }
 
 # Testing
 tempfile = "3.8"

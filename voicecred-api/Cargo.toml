@@ -18,13 +18,10 @@ serde_json.workspace = true
 uuid.workspace = true
 chrono.workspace = true
 thiserror.workspace = true
-anyhow.workspace = true
 
 # HTTP and API
 axum = { workspace = true, features = ["multipart"] }
-tower.workspace = true
 tower-http.workspace = true
-hyper.workspace = true
 
 # Database
 sqlx.workspace = true
@@ -41,11 +38,8 @@ voicecred-voice = { path = "../voicecred-voice" }
 rand.workspace = true
 
 # Additional API dependencies
-mime = "0.3"
-multer = "2.1"  # For multipart form handling
+multer = "3.1.0"  # For multipart form handling
 pyo3.workspace = true  # For Python interpreter initialization
 
 [dev-dependencies]
-tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
-reqwest.workspace = true
