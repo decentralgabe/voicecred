@@ -2,7 +2,7 @@
 
 use crate::{
     audio::AudioBuffer,
-    error::{Result, VoiceProcessingError},
+    error::Result,
 };
 use serde::{Deserialize, Serialize};
 

@@ -1,7 +1,7 @@
 //! Audio processing and quality assessment
 
 use crate::error::{Result, VoiceProcessingError};
-use hound::{WavReader, WavSpec};
+use hound::WavReader;
 use std::io::Cursor;
 
 /// Audio buffer containing processed audio samples

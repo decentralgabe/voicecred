@@ -87,7 +87,7 @@ pub struct ProcessedVoiceResult {
 
 /// Python module for PyO3 integration
 #[pymodule]
-fn voicecred_voice(_py: Python, m: &PyModule) -> PyResult<()> {
+fn voicecred_voice(_py: Python, _m: &PyModule) -> PyResult<()> {
     // Register any Python-callable functions here if needed
     Ok(())
 }

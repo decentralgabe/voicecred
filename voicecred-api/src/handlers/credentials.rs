@@ -16,7 +16,7 @@ use voicecred_voice::VoiceProcessor;
 pub async fn issue_credential(mut multipart: Multipart) -> Result<Json<IssuanceResponse>> {
     let start_time = Instant::now();
     let mut audio_data: Option<Vec<u8>> = None;
-    let mut challenge_id: Option<String> = None;
+    let mut _challenge_id: Option<String> = None;
     let mut user_id: Option<String> = None;
 
     // Parse multipart form data
@@ -42,7 +42,7 @@ pub async fn issue_credential(mut multipart: Multipart) -> Result<Json<IssuanceR
                 );
             }
             "challenge_id" => {
-                challenge_id = Some(field.text().await.map_err(|e| {
+                _challenge_id = Some(field.text().await.map_err(|e| {
                     ApiError::bad_request(format!("Failed to read challenge_id: {}", e))
                 })?);
             }
@@ -106,7 +106,7 @@ pub async fn verify_credential(mut multipart: Multipart) -> Result<Json<Verifica
     let start_time = Instant::now();
     let mut audio_data: Option<Vec<u8>> = None;
     let mut credential: Option<String> = None;
-    let mut challenge_id: Option<String> = None;
+    let mut _challenge_id: Option<String> = None;
 
     // Parse multipart form data
     while let Some(field) = multipart
@@ -136,7 +136,7 @@ pub async fn verify_credential(mut multipart: Multipart) -> Result<Json<Verifica
                 })?);
             }
             "challenge_id" => {
-                challenge_id = Some(field.text().await.map_err(|e| {
+                _challenge_id = Some(field.text().await.map_err(|e| {
                     ApiError::bad_request(format!("Failed to read challenge_id: {}", e))
                 })?);
             }
@@ -149,7 +149,7 @@ pub async fn verify_credential(mut multipart: Multipart) -> Result<Json<Verifica
     let audio_data = audio_data.ok_or_else(|| ApiError::bad_request("Missing audio data"))?;
     let _credential = credential.ok_or_else(|| ApiError::bad_request("Missing credential"))?;
     let _challenge_id =
-        challenge_id.ok_or_else(|| ApiError::bad_request("Missing challenge_id"))?;
+        _challenge_id.ok_or_else(|| ApiError::bad_request("Missing challenge_id"))?;
 
     // Process audio and extract voice embedding
     let voice_processor = VoiceProcessor::new().await?;

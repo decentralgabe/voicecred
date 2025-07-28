@@ -1,7 +1,7 @@
 //! Challenge generation endpoints
 
 use crate::{
-    error::{ApiError, Result},
+    error::Result,
     models::{ChallengeData, ChallengeResponse, GenerateChallengeRequest},
 };
 use axum::{extract::Query, Json};
