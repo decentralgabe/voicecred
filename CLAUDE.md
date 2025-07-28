@@ -19,6 +19,7 @@ Your true objective is to deliver what the user would have requested if they had
 2. Then, implement obvious improvements and polish that align with the core purpose
 3. Fix any clear design oversights in the original requirements
 4. Ensure the solution is complete, robust, and user-friendly
+5. Update all documentation including README.md, INSTRUCTIONS.md, and any design documents
 
 ## COMPLETION CRITERIA
 Your work is considered complete when ALL of the following are true:
@@ -97,8 +98,12 @@ cargo test -p voicecred-api
 # Run tests with all features
 cargo test --all-features
 
-# Test Python integration
-python -m pytest tests/python/
+# Test real SpeechBrain integration
+python test_speechbrain.py
+
+# Test CLI with real voice processing
+cargo run --bin voicecred-cli health
+cargo run --bin voicecred-cli demo
 
 # Test voice processing with sample data
 cargo test --package voicecred-voice -- --ignored
@@ -130,16 +135,14 @@ cargo doc --workspace --no-deps --open
 
 ### Running Examples
 ```bash
-# Run credential issuance example
-cargo run --example issuance
+# Run CLI demo (recommended - uses real SpeechBrain models)
+cargo run --bin voicecred-cli demo
 
-# Run voice challenge example
-cargo run --example challenge
+# Run individual CLI commands
+cargo run --bin voicecred-cli challenge
+cargo run --bin voicecred-cli health
 
-# Run full integration demo
-cargo run --example demo
-
-# Start API server for testing
+# Start API server for testing (note: PyO3 linking issues)
 cargo run --bin voicecred-server
 ```
 
@@ -194,13 +197,15 @@ cargo run --bin voicecred-server
 
 ### Dependency Management
 - Core dependencies are managed at workspace level in root `Cargo.toml`
-- Python dependencies for SpeechBrain are managed via `pyproject.toml`
+- **Python 3.12.8 required** for PyO3 compatibility (use pyenv if needed)
+- Real SpeechBrain integration via PyO3 is now fully enabled
 - Optional features are gated behind feature flags (`voice-processing`, `api-server`)
 - Maintain clean dependency direction: `api` → `core` → `voice`
 - Pin SpeechBrain and PyTorch versions for reproducible builds
 
 ### Testing Strategy
-- Examples serve as integration tests and must compile under CI
+- CLI serves as primary integration test with real neural networks
+- Python test script validates SpeechBrain ECAPA-TDNN models
 - Each crate has its own test suite
 - Use `cargo test --all-features` to test all feature combinations
 
@@ -214,8 +219,10 @@ cargo run --bin voicecred-server
 - Python code lives in `voicecred-voice/python/` with clear FFI boundaries
 
 ### Voice Processing Guidelines
+- **Real SpeechBrain integration is working** - ECAPA-TDNN models via PyO3
 - Always validate audio format and quality before processing
 - Implement proper error handling for SpeechBrain model loading
 - Use consistent embedding normalization across issuance and verification
 - Cache loaded models to improve performance
 - Implement secure cleanup of temporary audio files
+- **CLI demo showcases working functionality** - use it for testing

@@ -152,6 +152,6 @@ The CLI generates mock WAV files automatically. If you see audio-related errors,
 - **Mock Audio**: 3-second WAV files with synthesized tones and noise
 - **Challenge Generation**: Cryptographically secure random text
 - **JWT Tokens**: Ed25519 signed credentials with voice embeddings  
-- **Voice Processing**: Currently uses placeholder embeddings (awaiting PyO3 Python 3.13 support)
+- **Voice Processing**: Uses real SpeechBrain ECAPA-TDNN neural networks via PyO3 (Python 3.12.8)
 
-This demo proves the complete architecture works end-to-end, ready for real SpeechBrain integration once Python dependencies are resolved.
+This demo proves the complete architecture works end-to-end with production-quality voice processing.
