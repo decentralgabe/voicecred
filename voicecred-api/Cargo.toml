@@ -1,0 +1,47 @@
+[package]
+name = "voicecred-api"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "HTTP API endpoints and server for VoiceCred"
+
+[[bin]]
+name = "voicecred-server"
+path = "src/main.rs"
+
+[dependencies]
+# Workspace dependencies
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+
+# HTTP and API
+axum = { workspace = true, features = ["multipart"] }
+tower.workspace = true
+tower-http.workspace = true
+hyper.workspace = true
+
+# Database
+sqlx.workspace = true
+
+# Logging and tracing
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+# Core crate dependencies
+voicecred-core = { path = "../voicecred-core" }
+voicecred-voice = { path = "../voicecred-voice" }
+
+# Additional API dependencies
+mime = "0.3"
+multer = "2.1"  # For multipart form handling
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+reqwest.workspace = true

@@ -1,0 +1,30 @@
+[package]
+name = "voicecred-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Core credential logic and cryptographic operations for VoiceCred"
+
+[dependencies]
+# Workspace dependencies
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+
+# Cryptography
+ed25519-dalek.workspace = true
+sha2.workspace = true
+rand.workspace = true
+
+# Additional core dependencies
+base64 = "0.21"
+jsonwebtoken = "9.0"
+hex = "0.4"
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

@@ -1,0 +1,25 @@
+//! VoiceCred Core Library
+//!
+//! This crate provides the core functionality for voice-based verifiable credentials,
+//! including credential creation, verification, cryptographic operations, and
+//! voice template management.
+
+pub mod challenge;
+pub mod credential;
+pub mod crypto;
+pub mod error;
+pub mod voice;
+
+// Re-export commonly used types
+pub use challenge::{Challenge, ChallengeGenerator};
+pub use credential::{Credential, CredentialIssuer, CredentialVerifier, VoiceCredentialClaims, JwtVerificationResult};
+pub use error::{Result, VoiceCredError};
+pub use voice::{VoiceTemplate, VoiceComparator};
+
+/// Prelude module for convenient imports
+pub mod prelude {
+    pub use crate::{
+        Challenge, ChallengeGenerator, Credential, CredentialIssuer, CredentialVerifier, 
+        VoiceCredentialClaims, JwtVerificationResult, Result, VoiceCredError, VoiceComparator, VoiceTemplate,
+    };
+}

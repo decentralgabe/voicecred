@@ -1,0 +1,41 @@
+[package]
+name = "voicecred-voice"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Voice processing and SpeechBrain integration for VoiceCred"
+
+[lib]
+name = "voicecred_voice"
+crate-type = ["rlib"]
+
+[dependencies]
+# Workspace dependencies
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+
+# Python FFI - disabled for now to avoid version compatibility issues
+# pyo3.workspace = true
+# pyo3-asyncio = { version = "0.20", features = ["tokio-runtime"] }
+
+# Audio processing
+hound.workspace = true
+dasp = { version = "0.11", features = ["signal", "interpolate"] }
+
+# Core crate dependency
+voicecred-core = { path = "../voicecred-core" }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+# [build-dependencies]
+# pyo3-build-config = "0.20"
+
+# [features]
+# default = []
+# extension-module = ["pyo3/extension-module"]

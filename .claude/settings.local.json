@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cargo test:*)",
+      "Bash(cargo run:*)",
+      "Bash(cargo fmt:*)",
+      "Bash(cargo clippy:*)",
+      "Bash(rm:*)",
+      "Bash(cargo build:*)",
+      "Bash(mkdir:*)",
+      "Bash(mv:*)",
+      "Bash(cargo check:*)",
+      "Bash(find:*)",
+      "Bash(tar:*)",
+      "Bash(grep:*)",
+      "Bash(ls:*)",
+      "Bash(rg:*)",
+      "Bash(PYO3_USE_ABI3_FORWARD_COMPATIBILITY=1 cargo check)"
+    ],
+    "deny": [],
+    "additionalDirectories": [
+      "../oxide/"
+    ]
+  }
+}
