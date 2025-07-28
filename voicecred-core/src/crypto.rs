@@ -83,35 +83,6 @@ impl KeyPair {
     }
 }
 
-/// DID (Decentralized Identifier) utilities
-pub struct DidUtils;
-
-impl DidUtils {
-    /// Create a did:key identifier from a public key
-    pub fn create_did_key(public_key: &VerifyingKey) -> String {
-        let key_bytes = public_key.to_bytes();
-        let encoded_key = URL_SAFE_NO_PAD.encode(&key_bytes);
-        format!("did:key:z{}", encoded_key)
-    }
-
-    /// Extract public key from did:key identifier
-    pub fn extract_public_key(did: &str) -> Result<VerifyingKey> {
-        if !did.starts_with("did:key:z") {
-            return Err(VoiceCredError::cryptographic(
-                "Invalid DID format".to_string()
-            ));
-        }
-
-        let encoded_key = &did[9..]; // Skip "did:key:z"
-        let key_bytes = URL_SAFE_NO_PAD.decode(encoded_key)
-            .map_err(|_| VoiceCredError::cryptographic("Invalid key encoding".to_string()))?;
-
-        VerifyingKey::from_bytes(&key_bytes.try_into()
-            .map_err(|_| VoiceCredError::cryptographic("Invalid key length".to_string()))?)
-            .map_err(|_| VoiceCredError::cryptographic("Invalid public key".to_string()))
-    }
-}
-
 /// Secure hash utilities
 pub struct HashUtils;
 
@@ -167,18 +138,7 @@ mod tests {
         let is_valid = key_pair.verify(data, &signature_restored).unwrap();
         assert!(is_valid);
     }
-
-    #[test]
-    fn test_did_key_creation() {
-        let key_pair = KeyPair::generate();
-        let did = DidUtils::create_did_key(key_pair.public_key());
-        
-        assert!(did.starts_with("did:key:z"));
-        
-        let extracted_key = DidUtils::extract_public_key(&did).unwrap();
-        assert_eq!(extracted_key.to_bytes(), key_pair.public_key_bytes());
-    }
-
+    
     #[test]
     fn test_hashing() {
         let data = b"test data";

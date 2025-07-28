@@ -2,7 +2,8 @@
 members = [
     "voicecred-core",
     "voicecred-voice", 
-    "voicecred-api"
+    "voicecred-api",
+    "voicecred-cli"
 ]
 resolver = "2"
 
@@ -45,8 +46,8 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # Audio processing
 hound = "3.5"  # WAV file handling
 
-# Python FFI (for voicecred-voice) - temporarily disabled for Python 3.13 compatibility
-# pyo3 = { version = "0.20", features = ["extension-module"] }
+# Python FFI (for voicecred-voice)
+pyo3 = { version = "0.20", features = ["extension-module"] }
 
 # Testing
 tempfile = "3.8"

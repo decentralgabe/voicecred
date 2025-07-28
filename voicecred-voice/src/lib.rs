@@ -3,10 +3,9 @@
 //! This crate provides voice processing capabilities for VoiceCred, including
 //! audio preprocessing, embedding extraction, and anti-spoofing detection.
 //! 
-//! Note: SpeechBrain integration via PyO3 FFI is temporarily disabled to avoid
-//! Python version compatibility issues. The Rust-level functionality remains intact.
+//! Uses SpeechBrain integration via PyO3 FFI for real voice processing.
 
-// use pyo3::prelude::*;
+use pyo3::prelude::*;
 
 pub mod audio;
 pub mod embedding;
@@ -86,8 +85,12 @@ pub struct ProcessedVoiceResult {
     pub processing_time: u64,
 }
 
-// TODO: Re-enable Python bindings once PyO3 Python 3.13 compatibility is resolved
-// For now, focusing on the Rust-level voice processing functionality
+/// Python module for PyO3 integration
+#[pymodule]
+fn voicecred_voice(_py: Python, m: &PyModule) -> PyResult<()> {
+    // Register any Python-callable functions here if needed
+    Ok(())
+}
 
 /// Prelude module for convenient imports
 pub mod prelude {

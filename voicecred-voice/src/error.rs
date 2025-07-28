@@ -17,8 +17,8 @@ pub enum VoiceProcessingError {
     #[error("SpeechBrain error: {0}")]
     SpeechBrain(String),
 
-    // #[error("Python integration error: {0}")]
-    // Python(#[from] pyo3::PyErr),
+    #[error("Python integration error: {0}")]
+    Python(#[from] pyo3::PyErr),
 
     #[error("Anti-spoofing detection failed: {0}")]
     AntiSpoofing(String),

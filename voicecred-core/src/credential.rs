@@ -12,7 +12,7 @@ use uuid::Uuid;
 use base64::engine::{Engine, general_purpose::STANDARD};
 use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, TokenData, Validation};
 
-/// Voice credential as a JWT token string
+/// Voice credential as a JWT string
 pub type Credential = String;
 
 /// JWT claims for voice credentials

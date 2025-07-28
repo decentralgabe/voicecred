@@ -1,0 +1,34 @@
+[package]
+name = "voicecred-cli"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Command line demo utility for VoiceCred voice biometric credentials"
+
+[[bin]]
+name = "voicecred"
+path = "src/main.rs"
+
+[dependencies]
+# Workspace dependencies
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+anyhow.workspace = true
+reqwest.workspace = true
+
+# CLI specific dependencies
+clap = { version = "4.4", features = ["derive"] }
+colored = "2.0"
+indicatif = "0.17"
+dialoguer = "0.11"
+tempfile.workspace = true
+
+# Audio generation for demo
+hound.workspace = true
+rand.workspace = true
+
+# Core crate dependency
+voicecred-core = { path = "../voicecred-core" }

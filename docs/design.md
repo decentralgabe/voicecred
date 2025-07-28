@@ -59,7 +59,7 @@ VoiceCred extends World ID's proof-of-personhood concept by adding voice biometr
 **Purpose**: Core credential logic, cryptographic operations, verification algorithms
 
 **Responsibilities**:
-- Credential creation and validation using JSON-LD format
+- Credential creation and validation using JWT format with EdDSA signatures
 - Cryptographic signing and verification of credentials
 - Voice template comparison and similarity scoring
 - Challenge text generation with entropy analysis
@@ -172,7 +172,7 @@ sequenceDiagram
     
     API->>Core: create_credential(embedding, challenge_id)
     Core->>Core: validate_challenge()
-    Core->>Core: create_json_ld()
+    Core->>Core: create_jwt_credential()
     Core->>Core: sign_credential()
     Core->>API: SignedCredential
     API->>User: Credential response
@@ -236,8 +236,8 @@ sequenceDiagram
 ```rust
 // Non-reversible embedding extraction
 pub struct VoiceTemplate {
-    embedding: [f32; 192],      // ECAPA-TDNN embedding
-    normalization: NormType,    // L2 normalization applied
+    embedding: Vec<f32>,        // ECAPA-TDNN embedding (192-dimensional)
+    confidence: f32,            // Extraction confidence score
     version: String,            // Model version used
     created_at: DateTime<Utc>,  // Timestamp
 }

@@ -30,7 +30,7 @@ pub struct ChallengeData {
 /// Credential issuance response
 #[derive(Debug, Serialize)]
 pub struct IssuanceResponse {
-    pub credential: String, // JWT token
+    pub credential: String, // JWT
     pub metadata: IssuanceMetadata,
 }
 
