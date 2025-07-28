@@ -10,9 +10,9 @@ resolver = "2"
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-authors = ["Gabe Cohen <gabe@example.com>"]
+authors = ["Gabe Cohen <gabe.cohen@toolsforhumanity.com>"]
 license = "MIT"
-repository = "https://github.com/example/voicecred"
+repository = "https://github.com/decentralgabe/voicecred"
 
 [workspace.dependencies]
 # Core dependencies

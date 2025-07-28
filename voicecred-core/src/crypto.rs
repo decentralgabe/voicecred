@@ -3,7 +3,6 @@
 use crate::error::{Result, VoiceCredError};
 use ed25519_dalek::{SigningKey, VerifyingKey, Signer, Verifier};
 use rand::{rngs::OsRng, RngCore};
-use base64::engine::{Engine, general_purpose::URL_SAFE_NO_PAD};
 
 /// Ed25519 signature wrapper
 #[derive(Debug, Clone)]
