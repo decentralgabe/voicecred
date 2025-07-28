@@ -3177,6 +3177,8 @@ dependencies = [
  "hyper 1.6.0",
  "mime",
  "multer 2.1.0",
+ "pyo3",
+ "rand",
  "reqwest",
  "serde",
  "serde_json",

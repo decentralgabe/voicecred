@@ -37,9 +37,13 @@ tracing-subscriber.workspace = true
 voicecred-core = { path = "../voicecred-core" }
 voicecred-voice = { path = "../voicecred-voice" }
 
+# Additional dependencies
+rand.workspace = true
+
 # Additional API dependencies
 mime = "0.3"
 multer = "2.1"  # For multipart form handling
+pyo3.workspace = true  # For Python interpreter initialization
 
 [dev-dependencies]
 tempfile.workspace = true

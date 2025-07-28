@@ -1,9 +1,10 @@
 //! VoiceCred API Server
 
 use axum::serve;
+use pyo3::prelude::*;
 use std::net::SocketAddr;
 use tokio::net::TcpListener;
-use tracing::{info, level_filters::LevelFilter};
+use tracing::info;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 use voicecred_api::create_app;
 
@@ -19,6 +20,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .with(tracing_subscriber::fmt::layer())
         .init();
+
+    // Initialize Python interpreter for PyO3
+    info!("Initializing Python interpreter for SpeechBrain integration...");
+    pyo3::prepare_freethreaded_python();
+    info!("✅ Python interpreter initialized successfully");
 
     // Create the application
     let app = create_app();
