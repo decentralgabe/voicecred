@@ -1,0 +1,13 @@
+# Cargo configuration for VoiceCred project
+# This handles PyO3 Python linking issues with pyenv on macOS
+
+[build]
+# Set up Python library linking for PyO3
+rustflags = [
+    "-L", "/Users/gabe.cohen/.pyenv/versions/3.12.8/lib",
+    "-l", "python3.12"
+]
+
+[env]
+# Set PyO3 Python interpreter path
+PYO3_PYTHON = "/Users/gabe.cohen/.pyenv/shims/python3"
