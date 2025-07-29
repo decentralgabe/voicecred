@@ -211,3 +211,4 @@ __marimo__/
 .DS_Store
 .claude
 *.tar.gz
+*/node_modules/*
