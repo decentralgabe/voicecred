@@ -212,3 +212,4 @@ __marimo__/
 .claude
 *.tar.gz
 */node_modules/*
+node_modules

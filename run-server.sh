@@ -8,6 +8,8 @@ set -e
 echo "🚀 Starting VoiceCred Server with SpeechBrain Integration"
 echo ""
 
+kill -9 "$(lsof -t -i:8080)" 2>/dev/null || true
+
 # Configure Python environment
 # 1) Fully initialize pyenv
 export PYENV_ROOT="$HOME/.pyenv"
