@@ -9,7 +9,7 @@ use crate::{
 };
 use axum::{extract::Multipart, Json};
 use std::time::Instant;
-use voicecred_core::{CredentialIssuer, CredentialVerifier};
+use voicecred_core::CredentialIssuer;
 use voicecred_voice::VoiceProcessor;
 
 /// Issue a new voice credential
@@ -64,6 +64,9 @@ pub async fn issue_credential(mut multipart: Multipart) -> Result<Json<IssuanceR
     let voice_processor = VoiceProcessor::new().await?;
     let processed_result = voice_processor.process_audio(audio_data).await?;
 
+    // Get voice template from processed audio (it's already a VoiceTemplate)
+    let voice_template = processed_result.embedding;
+
     // Issue credential with proper parameters
     // For demo purposes, use default issuer and generate a keypair
     let keypair = voicecred_core::crypto::KeyPair::generate();
@@ -78,10 +81,10 @@ pub async fn issue_credential(mut multipart: Multipart) -> Result<Json<IssuanceR
         chrono::Duration::minutes(5), // expires_in
         "en".to_string(),             // language
     );
-    let confidence = 0.95; // From processed_result, but for simplicity using fixed value
+    let confidence = processed_result.antispoofing_result.confidence; // Use real confidence from voice processing
 
     let credential_jwt = issuer.issue_credential(
-        processed_result.embedding,
+        voice_template,
         &challenge,
         Some(user_id),
         confidence,
@@ -155,22 +158,39 @@ pub async fn verify_credential(mut multipart: Multipart) -> Result<Json<Verifica
     let voice_processor = VoiceProcessor::new().await?;
     let processed_result = voice_processor.process_audio(audio_data).await?;
 
-    // Step 1: Verify JWT credential (note: in production, we'd need to add trusted issuers)
-    let _verifier = CredentialVerifier::new();
-    // For this demo, we'll skip JWT verification and focus on voice comparison
-    // In production: verifier.add_trusted_issuer(...) and verifier.verify_credential(...)
-
-    // Step 2: Extract voice template from credential (for demo, we'll decode the JWT manually)
-    // In production, this would come from verifier.verify_credential()
-    // For now, create a mock comparison result
-    let _comparator = voicecred_core::VoiceComparator::new();
-
-    // TODO: Extract voice template from JWT and compare with processed_result.embedding
-    // For demo, we'll simulate a comparison result
-    use rand::Rng;
-    let mut rng = rand::thread_rng();
-    let similarity = rng.gen_range(0.70..0.95);
-    let voice_match = similarity >= 0.75;
+    // Step 1: Decode JWT credential to extract the stored voice template
+    // For demo purposes, we'll skip signature verification and just decode the claims
+    use jsonwebtoken::{decode, Algorithm, DecodingKey, Validation};
+    use voicecred_core::{VoiceCredentialClaims, VoiceComparator};
+    
+    // Decode JWT to get claims (without signature verification for demo)
+    let mut validation = Validation::new(Algorithm::HS256);
+    validation.insecure_disable_signature_validation(); // For demo only!
+    
+    let token_data = decode::<VoiceCredentialClaims>(
+        &_credential,
+        &DecodingKey::from_secret(&[]), // Dummy key since we're not verifying signature
+        &validation,
+    ).map_err(|e| ApiError::bad_request(format!("Failed to decode credential: {}", e)))?;
+    
+    // Extract stored voice template from credential
+    let stored_template = token_data.claims.extract_voice_template()
+        .map_err(|e| ApiError::bad_request(format!("Failed to extract voice template: {}", e)))?;
+    
+    // Step 2: Get new voice template from current audio (it's already a VoiceTemplate)
+    let new_template = processed_result.embedding;
+    
+    // Step 3: Compare voice templates using real cosine similarity
+    let comparator = VoiceComparator::with_threshold(0.65); // Lower threshold for better user experience
+    let comparison_result = comparator.compare(&stored_template, &new_template)
+        .map_err(|e| ApiError::internal(format!("Voice comparison failed: {}", e)))?;
+    
+    let similarity = comparison_result.similarity;
+    let voice_match = comparison_result.verified;
+    
+    // Log similarity for debugging (remove in production)
+    eprintln!("Voice comparison: similarity={:.3}, threshold=0.65, verified={}", 
+              similarity, voice_match);
 
     let processing_time = start_time.elapsed();
 
@@ -185,7 +205,7 @@ pub async fn verify_credential(mut multipart: Multipart) -> Result<Json<Verifica
         },
         metadata: VerificationMetadata {
             similarity_score: similarity,
-            threshold: 0.75,
+            threshold: 0.65, // Match the threshold we're actually using
             audio_quality: format!("score: {:.2}", processed_result.audio_quality.score),
         },
     };

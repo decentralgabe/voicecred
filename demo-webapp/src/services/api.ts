@@ -14,18 +14,40 @@ const API_BASE_URL = '/api/v1';
 class ApiService {
   private async handleResponse<T>(response: Response): Promise<T> {
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
+      const errorText = await response.text();
+      console.error('API Error Response:', {
+        status: response.status,
+        statusText: response.statusText,
+        body: errorText
+      });
+      
+      let errorData;
+      try {
+        errorData = JSON.parse(errorText);
+      } catch {
+        errorData = { error: errorText || `HTTP ${response.status}` };
+      }
+      
       throw {
         error: errorData.error || `HTTP ${response.status}`,
         details: errorData.details || response.statusText,
         status: response.status
       } as ApiError;
     }
-    return response.json();
+    
+    const responseText = await response.text();
+    console.log('API Success Response:', responseText);
+    
+    try {
+      return JSON.parse(responseText);
+    } catch (e) {
+      console.error('Failed to parse JSON response:', responseText);
+      throw new Error('Invalid JSON response from server');
+    }
   }
 
   async checkHealth(): Promise<HealthResponse> {
-    const response = await fetch(`${API_BASE_URL}/health`);
+    const response = await fetch('/health');
     return this.handleResponse<HealthResponse>(response);
   }
 
@@ -46,11 +68,24 @@ class ApiService {
     challengeId: string,
     userId?: string
   ): Promise<CredentialIssueResponse> {
+    console.log('Issuing credential with:', {
+      audioBlobSize: audioBlob.size,
+      audioBlobType: audioBlob.type,
+      challengeId,
+      userId
+    });
+    
     const formData = new FormData();
     
     // Convert blob to File with proper WAV extension
     const audioFile = new File([audioBlob], 'recording.wav', { 
       type: 'audio/wav' 
+    });
+    
+    console.log('Created audio file:', {
+      name: audioFile.name,
+      size: audioFile.size,
+      type: audioFile.type
     });
     
     formData.append('audio', audioFile);
@@ -59,10 +94,15 @@ class ApiService {
       formData.append('user_id', userId);
     }
 
+    console.log('Making POST request to:', `${API_BASE_URL}/credentials/issue`);
+    
     const response = await fetch(`${API_BASE_URL}/credentials/issue`, {
       method: 'POST',
       body: formData,
     });
+
+    console.log('Response status:', response.status);
+    console.log('Response headers:', response.headers);
 
     return this.handleResponse<CredentialIssueResponse>(response);
   }

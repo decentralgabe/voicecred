@@ -30,6 +30,7 @@ impl SpeechBrainWrapper {
     }
 
     /// Initialize SpeechBrain with the ECAPA-TDNN model
+    /// For subprocess-based processing, we skip direct initialization
     pub async fn initialize(&mut self) -> Result<()> {
         let result = Python::with_gil(|py| -> PyResult<()> {
             // Import our Python module
@@ -48,15 +49,12 @@ impl SpeechBrainWrapper {
 
             path.insert(0, python_dir.to_string_lossy().as_ref())?;
 
-            // Import our speechbrain wrapper
+            // Import our speechbrain wrapper (but don't initialize the model directly)
             let module = py.import("speechbrain_wrapper")?;
 
-            // Initialize the model
-            module.call_method0("initialize_model")?;
-
-            // Store module reference
+            // Store module reference for subprocess-based processing
             self.python_module = Some(module.into());
-            self.is_loaded = true;
+            self.is_loaded = true; // Mark as loaded since we can use subprocess
 
             Ok(())
         });
@@ -64,7 +62,7 @@ impl SpeechBrainWrapper {
         result.map_err(|e: PyErr| VoiceProcessingError::Python(e))
     }
 
-    /// Extract voice embedding from audio buffer
+    /// Extract voice embedding from audio buffer using subprocess isolation
     pub async fn extract_embedding(&self, audio_buffer: &AudioBuffer) -> Result<Vec<f32>> {
         if !self.is_loaded {
             return Err(VoiceProcessingError::model_loading(
@@ -83,8 +81,9 @@ impl SpeechBrainWrapper {
             let audio_list = PyList::new(py, &audio_buffer.samples);
             let sample_rate = audio_buffer.sample_rate;
 
-            // Call the extract_embedding function
-            let result = module.call_method1("extract_embedding", (audio_list, sample_rate))?;
+            // Call the extract_embedding function which uses subprocess isolation
+            let use_dummy = false; // Use real SpeechBrain processing via subprocess
+            let result = module.call_method1("extract_embedding", (audio_list, sample_rate, use_dummy))?;
 
             // Convert result back to Vec<f32>
             let embedding_list: &PyList = result.downcast()?;

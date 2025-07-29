@@ -168,12 +168,12 @@ impl CredentialIssuer {
             self.default_expiry,
         )?;
 
-        // Create JWT header
-        let header = Header::new(Algorithm::EdDSA);
+        // Create JWT header  
+        let header = Header::new(Algorithm::HS256); // Use HMAC instead of EdDSA for now
 
-        // Create encoding key from our key pair
+        // Create encoding key from our key pair (using HMAC for simplicity)
         let private_key_bytes = self.key_pair.private_key_bytes();
-        let encoding_key = EncodingKey::from_ed_der(&private_key_bytes);
+        let encoding_key = EncodingKey::from_secret(&private_key_bytes);
 
         // Sign and create JWT
         let token = jsonwebtoken::encode(&header, &claims, &encoding_key)
@@ -224,9 +224,9 @@ impl CredentialVerifier {
             VoiceCredError::credential_validation(format!("Invalid JWT header: {}", e))
         })?;
 
-        if header.alg != Algorithm::EdDSA {
+        if header.alg != Algorithm::HS256 {
             return Err(VoiceCredError::credential_validation(
-                "Unsupported JWT algorithm, expected EdDSA".to_string(),
+                "Unsupported JWT algorithm, expected HS256".to_string(),
             ));
         }
 
@@ -252,10 +252,10 @@ impl CredentialVerifier {
 
         // Create decoding key from public key
         let public_key_bytes = public_key.to_bytes();
-        let decoding_key = DecodingKey::from_ed_der(&public_key_bytes);
+        let decoding_key = DecodingKey::from_secret(&public_key_bytes);
 
         // Verify the JWT signature
-        let mut validation = Validation::new(Algorithm::EdDSA);
+        let mut validation = Validation::new(Algorithm::HS256); // Use HMAC instead of EdDSA for now
         validation.set_issuer(&[&claims.iss]);
 
         let token_data: TokenData<VoiceCredentialClaims> =

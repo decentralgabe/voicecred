@@ -14,7 +14,7 @@ export function useAudioRecorder() {
 
   const [recording, setRecording] = useState<AudioRecording | null>(null);
   const recorderRef = useRef<AudioRecorder | null>(null);
-  const animationFrameRef = useRef<number>();
+  const animationFrameRef = useRef<number | undefined>(undefined);
 
   // Initialize recorder
   useEffect(() => {

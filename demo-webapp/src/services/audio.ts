@@ -56,14 +56,14 @@ export class AudioRecorder {
     }
 
     try {
-      // Get media stream
+      // Get media stream with optimized settings for voice recording
       this.stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           sampleRate: this.config.sampleRate,
           channelCount: this.config.channelCount,
           echoCancellation: true,
           noiseSuppression: true,
-          autoGainControl: true,
+          autoGainControl: true
         }
       });
 

@@ -8,83 +8,193 @@ for speaker verification, designed to be called from Rust via PyO3.
 import numpy as np
 import torch
 from speechbrain.inference.speaker import SpeakerRecognition
+import threading
 import tempfile
 import os
 from typing import List, Optional
 
-# Global model instance
+# Set PyTorch to single-threaded mode for stability
+torch.set_num_threads(1)
+
+# Global model instance with thread safety
 _model: Optional[SpeakerRecognition] = None
+_model_lock = threading.RLock()
 
 def initialize_model() -> None:
     """Initialize the SpeechBrain ECAPA-TDNN model."""
     global _model
     
-    try:
-        _model = SpeakerRecognition.from_hparams(
-            source="speechbrain/spkrec-ecapa-voxceleb",
-            savedir="pretrained_models/spkrec-ecapa-voxceleb"
-        )
-        print("SpeechBrain model initialized successfully")
-    except Exception as e:
-        raise RuntimeError(f"Failed to initialize SpeechBrain model: {e}")
+    with _model_lock:
+        # Check if model is already initialized to prevent memory leaks
+        if _model is not None:
+            print("SpeechBrain model already initialized, skipping")
+            return
+        
+        try:
+            print("Initializing SpeechBrain model...")
+            _model = SpeakerRecognition.from_hparams(
+                source="speechbrain/spkrec-ecapa-voxceleb",
+                savedir="pretrained_models/spkrec-ecapa-voxceleb"
+            )
+            print("SpeechBrain model initialized successfully")
+        except Exception as e:
+            print(f"Failed to initialize SpeechBrain model: {e}")
+            raise RuntimeError(f"Failed to initialize SpeechBrain model: {e}")
 
-def extract_embedding(audio_samples: List[float], sample_rate: int) -> List[float]:
+def extract_embedding(audio_samples: List[float], audio_sample_rate: int, use_dummy_embedding: bool = False) -> List[float]:
     """
-    Extract voice embedding from audio samples.
+    Extract voice embedding from audio samples using subprocess isolation.
+    
+    This function runs SpeechBrain in a separate Python process to prevent
+    segfaults from crashing the main server process.
     
     Args:
         audio_samples: List of audio samples (normalized to [-1, 1])
-        sample_rate: Sample rate of the audio
+        audio_sample_rate: Sample rate of the audio
+        use_dummy_embedding: If True, skip subprocess and return dummy embedding
         
     Returns:
         List of 192 embedding values
         
     Raises:
-        RuntimeError: If model is not initialized or extraction fails
+        RuntimeError: If audio processing fails
     """
     global _model
     
-    if _model is None:
-        raise RuntimeError("Model not initialized. Call initialize_model() first.")
+    print(f"Processing audio: {len(audio_samples)} samples at {audio_sample_rate}Hz")
+    
+    # Use dummy embedding if requested for testing
+    if use_dummy_embedding:
+        print("Using dummy embedding for testing")
+        import random
+        random.seed(42)  # Deterministic for testing
+        return [random.random() for _ in range(192)]
+    
+    # Validate audio data
+    if len(audio_samples) == 0:
+        raise RuntimeError("Empty audio data")
+    if all(s == 0 for s in audio_samples):
+        raise RuntimeError("Audio contains only silence")
     
     try:
-        # Convert to numpy array and ensure correct shape
-        audio_array = np.array(audio_samples, dtype=np.float32)
+        print("Using subprocess isolation for SpeechBrain processing...")
         
-        # SpeechBrain expects audio as [batch, time] tensor
-        audio_tensor = torch.tensor(audio_array).unsqueeze(0)
+        # Import subprocess
+        import subprocess
+        import json
+        import sys
         
-        # Create temporary file for SpeechBrain processing
-        # (SpeechBrain's inference API expects file paths)
-        with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as temp_file:
-            temp_path = temp_file.name
-            
+        # Get the path to the subprocess script (ensure absolute path)
+        current_dir = os.path.dirname(os.path.abspath(__file__))
+        subprocess_script = os.path.join(current_dir, "speechbrain_subprocess.py")
+        
+        if not os.path.exists(subprocess_script):
+            raise RuntimeError(f"Subprocess script not found: {subprocess_script}")
+        
+        # Prepare input data for subprocess (it will auto-initialize if needed)
+        input_data = {
+            "command": "process",
+            "audio_samples": audio_samples,
+            "sample_rate": audio_sample_rate
+        }
+        
+        input_json = json.dumps(input_data)
+        
+        # Run subprocess with timeout
+        print(f"Starting SpeechBrain subprocess: {subprocess_script}")
+        
+        # Use explicit Python path to avoid conflicts
+        python_exe = "/Users/gabe.cohen/.pyenv/versions/3.12.8/bin/python3"
+        if not os.path.exists(python_exe):
+            python_exe = sys.executable  # Fallback
+        
+        print(f"Using Python executable: {python_exe}")
+        print(f"sys.executable was: {sys.executable}")
+        print(f"Subprocess script exists: {os.path.exists(subprocess_script)}")
+        print(f"Current working directory: {os.getcwd()}")
+        print(f"Subprocess script path: {subprocess_script}")
+        
+        # Ensure we have the absolute path and it's executable
+        if not os.path.isfile(subprocess_script):
+            raise RuntimeError(f"Subprocess script is not a file: {subprocess_script}")
+        
+        command = [python_exe, subprocess_script]
+        print(f"Executing command: {' '.join(command)}")
+        print(f"Command args: {command}")
+        
+        # Create clean environment to prevent conflicts
+        clean_env = os.environ.copy()
+        # Remove any server-related environment variables that might cause conflicts
+        clean_env.pop('VOICECRED_SERVER_PORT', None)
+        clean_env.pop('VOICECRED_API_PORT', None)
+        # Remove any Rust-related paths that might interfere
+        clean_env.pop('CARGO_MANIFEST_DIR', None)
+        clean_env.pop('CARGO_PKG_NAME', None)
+        # Ensure PATH doesn't include target/debug where server binary might be
+        if 'PATH' in clean_env:
+            path_dirs = clean_env['PATH'].split(':')
+            filtered_dirs = [d for d in path_dirs if 'target/debug' not in d]
+            clean_env['PATH'] = ':'.join(filtered_dirs)
+        
+        print(f"Clean environment PATH: {clean_env.get('PATH', 'NOT SET')[:100]}...")
+        
+        # Set working directory to the python directory to ensure isolation
+        subprocess_cwd = os.path.dirname(subprocess_script)
+        print(f"Setting subprocess working directory to: {subprocess_cwd}")
+        
+        process = subprocess.Popen(
+            command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            cwd=subprocess_cwd,  # Set working directory to python directory
+            env=clean_env,  # Use clean environment
+            preexec_fn=os.setsid if hasattr(os, 'setsid') else None  # Create new process group
+        )
+        
+        # Send input and get output with timeout
         try:
-            # Save audio to temporary WAV file
-            import soundfile as sf
-            sf.write(temp_path, audio_array, sample_rate)
-            
-            # Extract embedding using SpeechBrain
-            embeddings = _model.encode_batch(audio_tensor)
-            
-            # Convert to list and return
-            embedding_list = embeddings.squeeze().tolist()
-            
-            # Ensure we have exactly 192 dimensions
-            if len(embedding_list) != 192:
-                raise RuntimeError(f"Unexpected embedding dimension: {len(embedding_list)}")
-                
-            return embedding_list
-            
-        finally:
-            # Clean up temporary file
-            try:
-                os.unlink(temp_path)
-            except:
-                pass  # Ignore cleanup errors
-                
+            stdout, stderr = process.communicate(input=input_json, timeout=60)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            stdout, stderr = process.communicate()
+            raise subprocess.TimeoutExpired(process.args, 60)
+        
+        if stderr.strip():
+            print(f"Subprocess stderr: {stderr}")
+        
+        if process.returncode != 0:
+            error_msg = stderr.strip() if stderr.strip() else stdout.strip() if stdout.strip() else "Unknown subprocess error"
+            # Provide more context for debugging
+            raise RuntimeError(f"Subprocess failed with return code {process.returncode}. Stderr: '{stderr}'. Stdout: '{stdout}'. Error: {error_msg}")
+        
+        # Parse output
+        try:
+            result = json.loads(stdout)
+        except json.JSONDecodeError as e:
+            raise RuntimeError(f"Failed to parse subprocess output: {e}. Output: {stdout}")
+        
+        if result.get("status") != "success":
+            raise RuntimeError(f"Subprocess reported error: {result.get('message', 'Unknown error')}")
+        
+        embedding = result.get("embedding")
+        if not embedding:
+            raise RuntimeError("No embedding returned from subprocess")
+        
+        if len(embedding) != 192:
+            raise RuntimeError(f"Unexpected embedding dimension: {len(embedding)}")
+        
+        print(f"Successfully extracted {len(embedding)}-dimensional embedding via subprocess")
+        return embedding
+        
+    except subprocess.TimeoutExpired:
+        print("Subprocess timed out - SpeechBrain processing took too long")
+        raise RuntimeError("Audio processing timed out")
+        
     except Exception as e:
-        raise RuntimeError(f"Embedding extraction failed: {e}")
+        print(f"Subprocess processing failed: {e}")
+        raise RuntimeError(f"Audio processing failed: {e}")
 
 def get_model_info() -> dict:
     """
@@ -95,15 +205,16 @@ def get_model_info() -> dict:
     """
     global _model
     
-    if _model is None:
-        return {"initialized": False}
-    
-    return {
-        "initialized": True,
-        "model_name": "speechbrain/spkrec-ecapa-voxceleb",
-        "embedding_dim": 192,
-        "expected_sample_rate": 16000
-    }
+    with _model_lock:
+        if _model is None:
+            return {"initialized": False}
+        
+        return {
+            "initialized": True,
+            "model_name": "speechbrain/spkrec-ecapa-voxceleb",
+            "embedding_dim": 192,
+            "expected_sample_rate": 16000
+        }
 
 def calculate_similarity(embedding1: List[float], embedding2: List[float]) -> float:
     """
@@ -138,7 +249,8 @@ def calculate_similarity(embedding1: List[float], embedding2: List[float]) -> fl
 
 def is_model_ready() -> bool:
     """Check if the model is initialized and ready."""
-    return _model is not None
+    with _model_lock:
+        return _model is not None
 
 # Test function for development
 if __name__ == "__main__":
