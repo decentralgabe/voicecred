@@ -52,4 +52,4 @@ pyo3 = { version = "0.20.3", features = ["extension-module", "auto-initialize"] 
 tempfile = "3.8"
 
 # JWT handling
-jsonwebtoken = "9.0"
+jsonwebtoken = "10.3"
